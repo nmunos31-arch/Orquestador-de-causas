@@ -384,7 +384,12 @@ def acciones_consolidadas(
             acciones.append({
                 "origen": "seguimiento",
                 "rit": p.get("rit", ""),
-                "que": f"Causa sin audiencia agendada, sin respuesta ({p.get('tipo', '')}) — requiere gestion manual",
+                "que": (
+                    f"Causa sin audiencia agendada, sin respuesta ({p.get('tipo', '')}) — requiere gestion manual"
+                    + (f": a {p['destinatario']}" if p.get("destinatario") else "")
+                    + (f", enviado el {p['fecha_envio']}" if p.get("fecha_envio") else "")
+                    + ("" if p.get("rit") else ", sin RIT asociado")
+                ),
                 "urgencia": "alta",
             })
     return acciones

@@ -394,6 +394,7 @@ def puede_insistir(
     ruta: Path = RUTA_REGISTRO_SEGUIMIENTO,
     ruta_feriados=None,
     ruta_causas: Path = RUTA_REGISTRO_CAUSAS,
+    fechas_audiencia: dict | None = None,
 ) -> dict:
     """Aplica la cadencia acordada con el usuario: el 1er aviso siempre
     procede; el 2do solo si pasaron al menos 2 dias habiles desde el 1ro.
@@ -444,6 +445,10 @@ def puede_insistir(
     rit = entrada.get("rit")
     causa = obtener_causa(rit, ruta_causas) if rit else None
     fecha_audiencia = causa.get("fecha_audiencia") if causa else None
+    if rit and fechas_audiencia and fechas_audiencia.get(rit):
+        # El calendario manda: es la fuente fresca (el registro puede tener una fecha
+        # vieja si la audiencia se reprogramo, o ninguna si aun no corre la fase calendario).
+        fecha_audiencia = fechas_audiencia[rit]
     if not fecha_audiencia:
         return {
             "puede": False, "n_aviso": n_aviso,

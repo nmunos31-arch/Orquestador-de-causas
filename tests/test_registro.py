@@ -321,6 +321,21 @@ class TestPuedeInsistir:
         assert resultado["puede"] is False
         assert "no tiene audiencia agendada" in resultado["motivo"]
 
+    def test_audiencia_del_calendario_reemplaza_registro_sin_fecha(self, tmp_path):
+        ruta = tmp_path / "registro_seguimiento.json"
+        ruta_causas = tmp_path / "registro_causas.json"
+        ruta_feriados = _feriados_sin_feriados(tmp_path)
+        registrar_causa("O-1-2026", {}, ruta=ruta_causas)
+        registrar_aviso("t1", "documentos", "2026-08-19", rit="O-1-2026", ruta=ruta)
+        registrar_aviso("t1", "documentos", "2026-08-21", ruta=ruta)
+
+        resultado = puede_insistir(
+            "t1", hoy=date(2026, 9, 1), ruta=ruta, ruta_feriados=ruta_feriados, ruta_causas=ruta_causas,
+            fechas_audiencia={"O-1-2026": "2026-12-03"},
+        )
+        assert "no tiene audiencia agendada" not in resultado["motivo"]
+        assert resultado["puede"] is True
+
     def test_tier_lejano_repite_ciclo_4_y_2_dias_habiles_en_bucle(self, tmp_path):
         ruta = tmp_path / "registro_seguimiento.json"
         ruta_causas = tmp_path / "registro_causas.json"

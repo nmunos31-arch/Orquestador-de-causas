@@ -258,6 +258,35 @@ def _tipo_aviso(pedido: dict) -> str:
     return "documentos"
 
 
+def describir_pedido(pedido: dict, fecha_hoy: str, mensajes_hilo: list[dict] | None = None) -> str:
+    """Texto específico para identificar un pedido en el panel: qué se pidió
+    (documentos / acuerdo), a quién, bajo qué asunto y hace cuánto sin
+    respuesta. Sirve cuando el RIT viene vacío (p. ej. acuerdo con un cliente
+    sin causa asociada) y hay que saber de qué hilo se trata."""
+    etiqueta = "pedido de documentos" if pedido.get("tipo", "documentos") == "documentos" else "ofrecimiento de acuerdo"
+    partes = [etiqueta]
+    if pedido.get("destinatario"):
+        partes.append(f"a {pedido['destinatario']}")
+    asunto = ""
+    for m in mensajes_hilo or []:
+        asunto = (m.get("subject") or "").strip()
+        if asunto:
+            break
+    if asunto:
+        partes.append(f"asunto «{asunto}»")
+    fecha_envio = pedido.get("fecha_envio")
+    if fecha_envio:
+        try:
+            dias = dias_mod.dias_habiles_entre(fecha_envio, fecha_hoy)
+            d = date.fromisoformat(fecha_envio)
+            partes.append(f"enviado el {d.day:02d}-{d.month:02d} ({dias} días hábiles sin respuesta)")
+        except ValueError:
+            pass
+    if not pedido.get("rit"):
+        partes.append("sin RIT asociado")
+    return ", ".join(partes)
+
+
 def _evaluar_insistencia(
     pedido: dict,
     fecha_hoy: str,
@@ -267,6 +296,7 @@ def _evaluar_insistencia(
     ruta_registro_pedidos: Path,
     ruta_registro_seguimiento: Path,
     ruta_registro_causas: Path,
+    fechas_audiencia: dict | None = None,
 ) -> str:
     """Rama mecánica (sin mensajes posteriores reales que interpretar):
     umbral por tipo (4 días hábiles para documentos, 24 horas —aproximadas
@@ -292,7 +322,11 @@ def _evaluar_insistencia(
         if dias_pendiente >= UMBRAL_DIAS_HABILES_BORRADOR_PENDIENTE:
             acciones.append({
                 "rit": rit,
-                "que": f"Insistencia pendiente de enviar hace {dias_pendiente} días hábiles",
+                "que": (
+                    f"Insistencia por {'documentos' if tipo == 'documentos' else 'acuerdo'} sin respuesta, "
+                    f"borrador pendiente de enviar hace {dias_pendiente} días hábiles — "
+                    f"{describir_pedido(pedido, fecha_hoy, mensajes_hilo)}"
+                ),
                 "urgencia": "media",
             })
     registro_mod.sincronizar_avisos(thread_id, avisos, _tipo_aviso(pedido), rit, pendiente, ruta=ruta_registro_seguimiento)
@@ -305,24 +339,32 @@ def _evaluar_insistencia(
         registro_mod.registrar_pedido(thread_id, {}, ruta=ruta_registro_pedidos)
         return "sin_novedad"
 
+    # Un pedido que quedó en gestión manual por "sin audiencia agendada" vuelve a
+    # seguimiento normal si ahora sí hay audiencia (o si ya puede insistir).
+    datos_reapertura = {"estado": "esperando"} if pedido.get("estado") == "gestion_manual" else {}
+
     cadencia = registro_mod.puede_insistir(
-        thread_id, hoy=fecha_hoy, ruta=ruta_registro_seguimiento, ruta_causas=ruta_registro_causas
+        thread_id, hoy=fecha_hoy, ruta=ruta_registro_seguimiento, ruta_causas=ruta_registro_causas,
+        fechas_audiencia=fechas_audiencia,
     )
     if not cadencia["puede"]:
         if "audiencia agendada" in cadencia.get("motivo", ""):
             registro_mod.registrar_pedido(thread_id, {"estado": "gestion_manual"}, ruta=ruta_registro_pedidos)
             acciones.append({
                 "rit": rit,
-                "que": f"Causa sin audiencia agendada, sin respuesta ({tipo}) — requiere gestión manual",
+                "que": (
+                    f"Causa sin audiencia agendada, sin respuesta ({tipo}) — requiere gestión manual: "
+                    f"{describir_pedido(pedido, fecha_hoy, mensajes_hilo)}"
+                ),
                 "urgencia": "alta",
             })
             bitacora_mod.registrar("Seguimiento: pedido pasa a gestión manual (sin audiencia agendada)", rit=rit)
             return "gestion_manual"
-        registro_mod.registrar_pedido(thread_id, {}, ruta=ruta_registro_pedidos)
+        registro_mod.registrar_pedido(thread_id, datos_reapertura, ruta=ruta_registro_pedidos)
         return "sin_novedad"
 
     creado, draft_id = _crear_insistencia(pedido, tipo, mensajes_hilo)
-    registro_mod.registrar_pedido(thread_id, {}, ruta=ruta_registro_pedidos)
+    registro_mod.registrar_pedido(thread_id, datos_reapertura, ruta=ruta_registro_pedidos)
     if not creado:
         return "sin_novedad"
 
@@ -347,6 +389,7 @@ def _procesar_pedido(
     acciones: list[dict],
     items: list[dict],
     cache_hilos: dict,
+    fechas_audiencia: dict | None = None,
 ) -> str:
     """Ejecuta el paso 3 completo para un pedido abierto. Devuelve uno de:
     'completo', 'insistencia', 'recordatorio', 'gestion_manual',
@@ -433,6 +476,7 @@ def _procesar_pedido(
     return _evaluar_insistencia(
         pedido, fecha_hoy, mensajes_hilo, acciones, items,
         ruta_registro_pedidos, ruta_registro_seguimiento, ruta_registro_causas,
+        fechas_audiencia=fechas_audiencia,
     )
 
 
@@ -657,6 +701,11 @@ def correr(
     # pedir a Gmail el hilo completo (gestion_causas_seguimiento_quota_gmail).
     mapa_hilos = mapas_mod.leer_mapa_hilos(contexto_corrida)
     cache_hilos: dict = dict(mapa_hilos.get("hilos") or {})
+    fechas_audiencia = {
+        rit: a["fecha"]
+        for rit, a in mapas_mod.leer_mapa_audiencias(contexto_corrida).get("rit_a_audiencia", {}).items()
+        if a.get("fecha")
+    }
 
     verificacion = _verificar_borradores_pendientes(ruta_registro_causas, ruta_registro_pedidos, cache_hilos, acciones)
     etiqueta = _pedidos_desde_etiqueta(ruta_registro_pedidos)
@@ -695,6 +744,7 @@ def correr(
             pedido, fecha_hoy, mapa_hilos,
             ruta_registro_pedidos, ruta_registro_seguimiento, ruta_registro_causas,
             acciones, items, cache_hilos,
+            fechas_audiencia=fechas_audiencia,
         )
         if resultado == "completo":
             completados += 1
