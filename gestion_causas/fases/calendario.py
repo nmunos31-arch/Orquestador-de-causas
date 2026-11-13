@@ -17,6 +17,7 @@ from gestion_causas import bitacora as bitacora_mod
 from gestion_causas import calendar_client
 from gestion_causas import carpetas as carpetas_mod
 from gestion_causas import gmail_client
+from gestion_causas import reasoning
 from gestion_causas import registro as registro_mod
 from gestion_causas.cuadro_resumen import buscar_ceco_en_mensajes, cuadro_completo, extraer_campos_cuadro
 from gestion_causas.gmail_client import COLOR_POR_EMPRESA, EMPRESAS_SIN_EXCEL
@@ -102,7 +103,7 @@ def _agregar_fila_excel(rit: str, campos: dict, cuerpo_texto: str, acciones: lis
     if deteccion.get("error"):
         acciones.append({
             "rit": rit,
-            "que": f"No se pudo redactar el Resumen del Excel automáticamente: {deteccion['error']}",
+            "que": f"No se pudo redactar el Resumen del Excel automáticamente: {reasoning.resumir_error(deteccion['error'])}",
             "urgencia": "media",
         })
         return False

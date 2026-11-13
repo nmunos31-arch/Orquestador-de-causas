@@ -552,3 +552,25 @@ class TestEjecutarClaudeSkillResuelveRutaYPermisosAmplios:
 
         with pytest.raises(RuntimeError, match="boom"):
             _ejecutar_claude_skill("/minuta-laboral X", tmp_path, timeout=60)
+
+
+class TestResumirError:
+    CRUDO_401 = (
+        "RuntimeError: claude -p terminó con código 1: "
+        '{"type":"result","is_error":true,"api_error_status":401,'
+        '"result":"Failed to authenticate. API Error: 401 OAuth access token has expired."}'
+    )
+
+    def test_detecta_error_de_autenticacion(self):
+        assert reasoning.es_error_autenticacion(self.CRUDO_401)
+        assert not reasoning.es_error_autenticacion("Prompt is too long")
+
+    def test_401_se_resume_en_mensaje_corto(self):
+        assert reasoning.resumir_error(self.CRUDO_401) == reasoning.MENSAJE_SIN_SESION
+
+    def test_otro_error_se_recorta(self):
+        largo = "x" * 500
+        resumen = reasoning.resumir_error(largo, limite=50)
+        assert len(resumen) <= 51
+        assert resumen.endswith("…")
+        assert reasoning.resumir_error("Prompt is too long") == "Prompt is too long"

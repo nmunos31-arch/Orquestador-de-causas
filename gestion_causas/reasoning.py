@@ -22,6 +22,32 @@ from gestion_causas import uso_tokens
 TIMEOUT_SEGUNDOS = 180
 TIMEOUT_SKILL_SEGUNDOS = 1800
 
+# Texto corto que reemplaza al error crudo cuando `claude -p` falla por
+# sesión vencida (401). Lo usa el panel para juntar todos esos fallos en una
+# sola alerta (ver `panel.acciones_consolidadas`).
+MENSAJE_SIN_SESION = "Claude CLI sin sesión (error 401)"
+_MARCAS_AUTENTICACION = (
+    "api_error_status\":401",
+    "oauth access token has expired",
+    "failed to authenticate",
+)
+
+
+def es_error_autenticacion(error) -> bool:
+    """True si el error de `claude -p` es de autenticación (token vencido)."""
+    texto = str(error or "").lower().replace(" ", "")
+    return any(m.replace(" ", "") in texto for m in _MARCAS_AUTENTICACION)
+
+
+def resumir_error(error, limite: int = 200) -> str:
+    """Versión corta y legible de un error de `claude -p` para el panel:
+    si es de autenticación devuelve `MENSAJE_SIN_SESION`; si no, recorta el
+    texto (los errores crudos traen el JSON completo del CLI)."""
+    if es_error_autenticacion(error):
+        return MENSAJE_SIN_SESION
+    texto = str(error or "")
+    return texto if len(texto) <= limite else texto[:limite].rstrip() + "…"
+
 # Modelo para las clasificaciones acotadas (`goteo.acuerdo_y_pago`,
 # `seguimiento.clasificar_pedido`): devuelven 2-3 campos con un schema fijo
 # sobre texto corto, no hace falta el modelo más caro. Las que SÍ lo

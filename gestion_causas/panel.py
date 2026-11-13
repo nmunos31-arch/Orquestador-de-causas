@@ -17,6 +17,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import agenda as agenda_mod
+from . import reasoning as reasoning_mod
 from . import registro as registro_mod
 
 # Umbral (días corridos) a partir del cual una causa abierta sin novedades
@@ -392,7 +393,31 @@ def acciones_consolidadas(
                 ),
                 "urgencia": "alta",
             })
-    return acciones
+    return _agrupar_fallos_de_sesion(acciones)
+
+
+def _agrupar_fallos_de_sesion(acciones: list) -> list:
+    """Si varios pasos automáticos fallaron por sesión vencida de `claude -p`
+    (401), los reemplaza por UNA alerta alta: la causa es una sola (hay que
+    reautenticar) y repetirla por cada causa/PDF tapa lo que sí requiere
+    atención. Los RITs afectados quedan listados en el detalle."""
+    afectadas = [a for a in acciones if reasoning_mod.MENSAJE_SIN_SESION in (a.get("que") or "")]
+    if not afectadas:
+        return acciones
+    resto = [a for a in acciones if a not in afectadas]
+    # SMU reporta con el id del hilo (hex) cuando aún no hay RIT: no se lista.
+    rits = sorted({a["rit"] for a in afectadas if "-" in (a.get("rit") or "")})
+    resto.append({
+        "origen": "ciclo",
+        "rit": "",
+        "que": (
+            f"{reasoning_mod.MENSAJE_SIN_SESION}: {len(afectadas)} paso(s) automático(s) no corrieron. "
+            "Reautenticar con `claude /login` y se reintentan en la próxima corrida"
+            + (f" (afectados: {', '.join(rits)})" if rits else "")
+        ),
+        "urgencia": "alta",
+    })
+    return resto
 
 
 def _bandeja_html(acciones: list, mapa_caratulas: dict[str, str]) -> str:

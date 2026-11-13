@@ -559,7 +559,7 @@ def _procesar_minuta(
     if resultado.get("error"):
         acciones.append({
             "rit": rit,
-            "que": f"No se pudo generar la minuta automáticamente: {resultado['error']}",
+            "que": f"No se pudo generar la minuta automáticamente: {reasoning.resumir_error(resultado['error'])}",
             "urgencia": "media",
         })
         return False

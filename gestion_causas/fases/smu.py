@@ -268,7 +268,7 @@ def correr(
                 elif deteccion.get("error"):
                     acciones.append({
                         "rit": thread_id,
-                        "que": f"Demanda de {empresa_sin_cuadro} sin cuadro-resumen: no se pudo leer el RIT desde el PDF ({deteccion['error']}) — se reintenta en la próxima corrida; si persiste, cargar la causa a mano.",
+                        "que": f"Demanda de {empresa_sin_cuadro}: no se pudo leer el RIT desde el PDF ({reasoning.resumir_error(deteccion['error'])}) — se reintenta en la próxima corrida; si persiste, cargar la causa a mano.",
                         "urgencia": "media",
                     })
                     continue

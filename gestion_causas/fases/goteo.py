@@ -190,7 +190,7 @@ def _detectar_acuerdo_y_pago(mensajes_hilos: list[dict]) -> dict:
 def _accion_error_deteccion(rit: str, error: str) -> dict:
     return {
         "rit": rit,
-        "que": f"No se pudo evaluar acuerdo/pago automáticamente: {error}",
+        "que": f"No se pudo evaluar acuerdo/pago automáticamente: {reasoning.resumir_error(error)}",
         "urgencia": "media",
     }
 

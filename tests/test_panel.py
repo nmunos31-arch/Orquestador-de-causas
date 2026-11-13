@@ -385,6 +385,29 @@ class TestAccionesConsolidadas:
         rits = {a["rit"] for a in acciones}
         assert rits == {"M-1-2026", "M-2-2026", "M-3-2026", "M-4-2026"}
 
+    def test_fallos_por_sesion_vencida_se_agrupan_en_una_alerta(self):
+        from gestion_causas import reasoning
+        sin_sesion = reasoning.MENSAJE_SIN_SESION
+        resumen = [
+            {"fase": "goteo", "acciones": [
+                {"rit": "M-29-2026", "que": f"No se pudo evaluar acuerdo/pago automáticamente: {sin_sesion}", "urgencia": "media"},
+                {"rit": "T-186-2026", "que": f"No se pudo evaluar acuerdo/pago automáticamente: {sin_sesion}", "urgencia": "media"},
+            ]},
+            {"fase": "smu", "acciones": [
+                {"rit": "1a15a5fbb70d5501", "que": f"Demanda de Salcobrand: no se pudo leer el RIT desde el PDF ({sin_sesion})", "urgencia": "media"},
+                {"rit": "M-9-2026", "que": "otra cosa", "urgencia": "media"},
+            ]},
+        ]
+
+        acciones = acciones_consolidadas(resumen, [], [], [])
+
+        assert len(acciones) == 2
+        alerta = next(a for a in acciones if a["origen"] == "ciclo")
+        assert alerta["urgencia"] == "alta"
+        assert "3 paso(s)" in alerta["que"]
+        assert "M-29-2026" in alerta["que"] and "1a15a5fbb70d5501" not in alerta["que"]
+        assert any(a["rit"] == "M-9-2026" for a in acciones)
+
     def test_borrador_de_ofrecimiento_sin_enviar_se_distingue_del_de_documentos(self):
         # Caso Moreno (03.11.2026): un borrador de ofrecimiento sin enviar
         # debe quedar en la bandeja igual que uno de documentos, pero con un
