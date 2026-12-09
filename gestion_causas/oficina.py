@@ -124,6 +124,32 @@ def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_
     return decisiones
 
 
+def _audiencias(causas_registro: dict, mapa_audiencias: dict, caratulas: dict) -> list:
+    """Audiencias para el calendario. Misma prioridad que `panel._proximo_evento`:
+    una causa cerrada o con `etapa_procesal` (ej. recurso de nulidad) no tiene
+    audiencia próxima; si no, manda el mapa vivo de la corrida y el
+    `fecha_audiencia` del registro es el respaldo. Ordenadas por fecha."""
+    filas = []
+    for causa in causas_registro.values():
+        if causa.get("causa_cerrada") or causa.get("etapa_procesal"):
+            continue
+        rit = causa.get("rit", "")
+        audiencia = mapa_audiencias.get(rit) or {}
+        fecha = str(audiencia.get("fecha") or causa.get("fecha_audiencia") or "")[:10]
+        try:
+            date.fromisoformat(fecha)
+        except ValueError:
+            continue
+        filas.append({
+            "rit": rit,
+            "caratula": caratulas.get(registro_mod.normalizar_rit(rit), ""),
+            "fecha": fecha,
+            "tipo": audiencia.get("tipo") or "",
+        })
+    filas.sort(key=lambda f: (f["fecha"], f["rit"]))
+    return filas
+
+
 def _es_cubierta_por_accionable(accion: dict) -> bool:
     que = _sin_tildes(accion.get("que", ""))
     return "confirmar cierre" in que or "gestion manual" in que
@@ -185,6 +211,13 @@ def estado_oficina(
             "pendientes": sum(1 for d in decisiones if d.get("origen") == p["clave"]),
         })
 
+    caratulas = {registro_mod.normalizar_rit(c["rit"]): c["caratula"] for c in causas if c.get("rit")}
+    for pedido in pedidos:
+        pedido["caratula"] = caratulas.get(registro_mod.normalizar_rit(pedido.get("rit", "")), "")
+    audiencias = _audiencias(
+        causas_registro, panel_mod._cargar_mapa_audiencias(Path(mapa_ruta) if mapa_ruta else None), caratulas
+    )
+
     return {
         "hoy": hoy.isoformat(),
         "corrida": (
@@ -194,6 +227,7 @@ def estado_oficina(
         "decisiones": decisiones,
         "causas": [c for c in causas if c.get("fase") != "Cerrada"],
         "pedidos": pedidos,
+        "audiencias": audiencias,
     }
 
 

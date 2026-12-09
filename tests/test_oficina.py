@@ -62,6 +62,32 @@ class TestEstadoOficina:
         assert "Enviado: 2026-11-20" in pedido["detalle"]
         assert "Pedido: EERR" in pedido["detalle"]
 
+    def test_audiencias_para_el_calendario(self, rutas, tmp_path):
+        registro_mod.registrar_causa("O-2-2026", {"fecha_audiencia": "2026-12-15"}, ruta=rutas["ruta_causas"])
+        registro_mod.registrar_causa("O-3-2026", {
+            "empresa": "SMU", "demandante": "Rojas", "fecha_audiencia": "2026-12-10", "etapa_procesal": "recurso_nulidad",
+        }, ruta=rutas["ruta_causas"])
+        registro_mod.registrar_causa("O-4-2026", {
+            "empresa": "SMU", "demandante": "Lara", "fecha_audiencia": "2026-12-01", "causa_cerrada": True,
+        }, ruta=rutas["ruta_causas"])
+        e = oficina.estado_oficina(HOY, **rutas)
+        assert [(a["rit"], a["fecha"]) for a in e["audiencias"]] == [("O-2-2026", "2026-12-15")]  # etapa y cerrada quedan fuera
+        assert e["audiencias"][0]["caratula"] == "Soto con SMU"
+
+    def test_el_mapa_vivo_de_la_corrida_manda_sobre_el_registro(self, rutas, tmp_path):
+        mapa = tmp_path / "mapa.json"
+        mapa.write_text(json.dumps({"rit_a_audiencia": {"O-2-2026": {"fecha": "2026-12-20", "tipo": "Única"}}}), encoding="utf-8")
+        corrida = json.loads(rutas["ruta_ultima_corrida"].read_text(encoding="utf-8"))
+        corrida["mapa_audiencias_ruta"] = str(mapa)
+        rutas["ruta_ultima_corrida"].write_text(json.dumps(corrida), encoding="utf-8")
+        registro_mod.registrar_causa("O-2-2026", {"fecha_audiencia": "2026-12-15"}, ruta=rutas["ruta_causas"])
+        e = oficina.estado_oficina(HOY, **rutas)
+        assert e["audiencias"] == [{"rit": "O-2-2026", "caratula": "Soto con SMU", "fecha": "2026-12-20", "tipo": "Única"}]
+
+    def test_pedidos_abiertos_incluyen_la_caratula(self, rutas):
+        e = oficina.estado_oficina(HOY, **rutas)
+        assert e["pedidos"][0]["caratula"] == "Soto con SMU"
+
     def test_sin_corrida_guardada(self, rutas):
         rutas["ruta_ultima_corrida"].unlink()
         e = oficina.estado_oficina(HOY, **rutas)
