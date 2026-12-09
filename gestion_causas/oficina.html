@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina · Gestión de causas</title>
+<style>
+  :root {
+    --piso: #c9b79c; --piso2: #bfac8f; --pared: #3b4a6b; --pared2: #2f3b57;
+    --mesa: #8a5a33; --mesa2: #6b4325; --tinta: #1f2937; --papel: #fffaf0;
+    --ok: #16a34a; --alerta: #f59e0b; --error: #dc2626; --gris: #9ca3af;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Courier New", ui-monospace, monospace; color: var(--tinta);
+         background: var(--pared2); min-height: 100vh; }
+  header { background: var(--pared); color: #fff; padding: 12px 20px; display: flex; gap: 16px;
+           align-items: baseline; flex-wrap: wrap; border-bottom: 4px solid #232d45; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: 1px; }
+  header .meta { font-size: 13px; opacity: .85; }
+  header button { margin-left: auto; font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer;
+                  background: #fff; border: 2px solid #232d45; }
+  main { display: flex; align-items: flex-start; }
+  #oficina { flex: 1; padding: 24px; min-width: 0;
+    background:
+      repeating-conic-gradient(var(--piso) 0 25%, var(--piso2) 0 50%) 0 0 / 48px 48px; min-height: calc(100vh - 56px); }
+  .sala { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 22px; max-width: 1000px; margin: 0 auto; }
+  .puesto { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; position: relative; }
+  .puesto:focus-visible .mesa, .puesto:hover .mesa { outline: 4px solid #fff; }
+  .puesto.sel .mesa { outline: 4px solid #2563eb; }
+  .persona { height: 108px; display: flex; align-items: flex-end; justify-content: center; position: relative; z-index: 1; margin-bottom: -26px; }
+  .persona svg { width: 96px; height: 96px; shape-rendering: crispEdges; }
+  .mesa { position: relative; background: var(--mesa); border: 4px solid var(--mesa2); border-bottom-width: 10px;
+          padding: 30px 8px 8px; min-height: 92px; }
+  .mesa::before { content: ""; position: absolute; left: 12px; top: 6px; width: 38px; height: 22px; background: #111827;
+                  border: 3px solid #4b5563; }
+  .mesa.ok::before { box-shadow: inset 0 0 0 20px #14532d; }
+  .mesa.alerta::before { box-shadow: inset 0 0 0 20px #b45309; }
+  .mesa.error::before { box-shadow: inset 0 0 0 20px #991b1b; }
+  .cartel { background: var(--papel); border: 3px solid var(--tinta); padding: 3px 6px; font-size: 12px; font-weight: 700; }
+  .cartel small { display: block; font-weight: 400; font-size: 10px; color: #4b5563; margin-top: 1px; }
+  .sello { position: absolute; right: -8px; top: -8px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px;
+           display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff;
+           border: 3px solid var(--tinta); }
+  .sello.ok { background: var(--ok); } .sello.alerta { background: var(--alerta); color: var(--tinta); }
+  .sello.error { background: var(--error); } .sello.gris { background: var(--gris); }
+  .puesto.decisiones .mesa { background: #4b5563; border-color: #2d3748; }
+  .puesto.decisiones .mesa::before { display: none; }
+  .puesto.decisiones .mesa { padding-top: 34px; }
+  @keyframes saludo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .persona.levanta svg { animation: saludo .9s steps(2) infinite; }
+  @media (prefers-reduced-motion: reduce) { .persona.levanta svg { animation: none; } }
+
+  aside { width: 420px; max-width: 100%; background: var(--papel); border-left: 6px solid var(--tinta);
+          min-height: calc(100vh - 56px); padding: 18px; position: sticky; top: 0; align-self: stretch; overflow-wrap: anywhere; }
+  aside h2 { margin: 0 0 2px; font-size: 18px; }
+  aside .rol { color: #4b5563; font-size: 13px; margin-bottom: 10px; }
+  .vacio { color: #6b7280; font-size: 14px; }
+  .chip { display: inline-block; background: #e5e7eb; border: 2px solid var(--tinta); padding: 1px 7px; margin: 0 4px 4px 0; font-size: 12px; }
+  .bloque { border-left: 4px solid var(--gris); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 13px; }
+  .bloque b { font-size: 13px; }
+  .bloque .det { color: #4b5563; }
+  .estado-ok { color: #166534; font-weight: 700; } .estado-error { color: #991b1b; font-weight: 700; }
+  .nota { font-size: 12px; color: #6b7280; margin: 2px 0; }
+  .decision { border: 3px solid var(--tinta); background: #fff; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+  .decision.alta { border-left: 10px solid var(--error); } .decision.media { border-left: 10px solid var(--alerta); }
+  .decision.baja { border-left: 10px solid var(--gris); }
+  .decision .origen { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .decision button { margin-top: 8px; font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer;
+                     background: var(--ok); color: #fff; border: 3px solid var(--tinta); }
+  .decision button:disabled { opacity: .5; cursor: wait; }
+  .decision .confirmar { display: none; margin-top: 8px; padding: 8px; background: #fef3c7; border: 2px dashed var(--tinta); }
+  .decision .confirmar.visible { display: block; }
+  .decision .confirmar button.no { background: #fff; color: var(--tinta); margin-left: 6px; }
+  .solo-info { font-size: 11px; color: #6b7280; margin-top: 6px; }
+  #aviso { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: #fff;
+           padding: 8px 14px; font-size: 13px; display: none; z-index: 10; border: 3px solid #fff; }
+  #aviso.error { background: var(--error); }
+  @media (max-width: 860px) { main { flex-direction: column; } aside { width: 100%; min-height: 0; position: static; border-left: 0; border-top: 6px solid var(--tinta); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 OFICINA · GESTIÓN DE CAUSAS</h1>
+  <span class="meta" id="meta">Cargando…</span>
+  <button id="refrescar" type="button">Actualizar</button>
+</header>
+<main>
+  <section id="oficina" aria-label="Oficina"><div class="sala" id="sala"></div></section>
+  <aside id="panel" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></aside>
+</main>
+<div id="aviso" role="status"></div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN_OFICINA__";
+let estado = null;
+let seleccion = null;   // clave del personaje, o "decisiones"
+
+// ---- Pixel art: sprite de 12x16 definido por texto ------------------------
+// H pelo, S piel, C camisa, P pantalón, B zapato, K ojo, M monitor-mano (papel)
+const SPRITE = [
+  "....HHHH....",
+  "...HHHHHH...",
+  "..HHHHHHHH..",
+  "..HSSSSSSH..",
+  "..SSKSSKSS..",
+  "..SSSSSSSS..",
+  "...SSSSSS...",
+  "....SSSS....",
+  "..CCCCCCCC..",
+  ".CCCCCCCCCC.",
+  "SCCCCCCCCCCS",
+  "SCCCCCCCCCCS",
+  ".CCCCCCCCCC.",
+  "..PPPPPPPP..",
+  "..PPP..PPP..",
+  "..BBB..BBB..",
+];
+// Brazo izquierdo levantado: sustituye las filas 6-10 de los costados
+const BRAZO_ARRIBA = { "1,2": "S", "2,2": "S", "1,3": "S" };
+const PALETAS = {
+  calendario:  { H: "#3b2f2f", S: "#f2c9a0", C: "#2563eb", P: "#1f2937", B: "#111827", K: "#111827" },
+  smu:         { H: "#a0522d", S: "#e8b98d", C: "#16a34a", P: "#374151", B: "#111827", K: "#111827" },
+  goteo:       { H: "#111827", S: "#c68642", C: "#9333ea", P: "#1f2937", B: "#111827", K: "#111827" },
+  agenda:      { H: "#f59e0b", S: "#f2c9a0", C: "#db2777", P: "#374151", B: "#111827", K: "#111827" },
+  seguimiento: { H: "#6b7280", S: "#e8b98d", C: "#ea580c", P: "#1f2937", B: "#111827", K: "#111827" },
+  decisiones:  { H: "#1f2937", S: "#f2c9a0", C: "#0f766e", P: "#111827", B: "#111827", K: "#111827" },
+};
+function sprite(clave, levantaMano) {
+  const pal = PALETAS[clave] || PALETAS.decisiones;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 12 16");
+  svg.setAttribute("aria-hidden", "true");
+  SPRITE.forEach((fila, y) => {
+    [...fila].forEach((ch, x) => {
+      let c = ch;
+      if (levantaMano && x === 0 && y >= 10 && y <= 11) c = ".";            // baja el brazo original
+      if (levantaMano && x === 0 && y >= 6 && y <= 9) c = "S";  // brazo arriba
+      if (c === "." || !pal[c]) return;
+      const r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", 1); r.setAttribute("height", 1);
+      r.setAttribute("fill", pal[c]);
+      svg.appendChild(r);
+    });
+  });
+  return svg;
+}
+
+// ---- Utilidades -----------------------------------------------------------
+function el(tag, props, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  hijos.flat().forEach(h => { if (h != null) e.append(h.nodeType ? h : document.createTextNode(String(h))); });
+  return e;
+}
+function aviso(texto, esError) {
+  const a = document.getElementById("aviso");
+  a.textContent = texto; a.className = esError ? "error" : ""; a.style.display = "block";
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.style.display = "none"; }, 4000);
+}
+function hora(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+}
+
+// ---- Render de la oficina -------------------------------------------------
+function claseEstado(p) {
+  if (p.estado === "error") return "error";
+  if (p.pendientes > 0) return "alerta";
+  if (p.estado === "ok") return "ok";
+  return "";
+}
+function puesto(clave, nombre, rol, claseMesa, sello, claseSello, levanta, extra) {
+  const b = el("button", { type: "button", class: "puesto " + (extra || "") + (seleccion === clave ? " sel" : ""),
+                           "aria-label": `${nombre}: ${rol}`, onclick: () => { seleccion = clave; render(); } },
+    sello ? el("span", { class: "sello " + claseSello, text: sello }) : null,
+    el("div", { class: "persona" + (levanta ? " levanta" : "") }, sprite(clave, levanta)),
+    el("div", { class: "mesa " + claseMesa }, el("div", { class: "cartel" }, nombre, el("small", { text: rol }))));
+  return b;
+}
+function render() {
+  const sala = document.getElementById("sala");
+  sala.replaceChildren();
+  const accionables = estado.decisiones.filter(d => d.accionable).length;
+  estado.personajes.forEach(p => {
+    const sello = p.estado === "error" ? "!" : p.pendientes > 0 ? String(p.pendientes) : p.estado === "ok" ? "✓" : p.estado === "no_aplica" ? "–" : "?";
+    const cs = p.estado === "error" ? "error" : p.pendientes > 0 ? "alerta" : p.estado === "ok" ? "ok" : "gris";
+    sala.append(puesto(p.clave, p.nombre, p.rol, claseEstado(p), sello, cs, p.pendientes > 0));
+  });
+  const total = estado.decisiones.length;
+  sala.append(puesto("decisiones", "Tus decisiones", total ? `${total} pendiente${total === 1 ? "" : "s"}` : "Nada pendiente",
+    "", total ? String(total) : "✓", total ? "alerta" : "ok", accionables > 0, "decisiones"));
+
+  const c = estado.corrida;
+  document.getElementById("meta").textContent = c
+    ? `Última corrida: ${hora(c.generado_en)} (${c.corrida === "manana" ? "mañana" : "resto del día"}) · ${estado.causas.length} causas activas`
+    : "Aún no hay una corrida guardada: los reportes aparecerán después de la próxima corrida.";
+  renderPanel();
+}
+
+// ---- Panel lateral --------------------------------------------------------
+function renderPanel() {
+  const panel = document.getElementById("panel");
+  panel.replaceChildren();
+  if (!seleccion) { panel.append(el("p", { class: "vacio", text: "Haz clic en un personaje para ver su último reporte." })); return; }
+  if (seleccion === "decisiones") return renderDecisiones(panel);
+  const p = estado.personajes.find(x => x.clave === seleccion);
+  panel.append(el("h2", { text: p.nombre }), el("div", { class: "rol", text: p.rol }));
+  const r = p.reporte;
+  if (!r) { panel.append(el("p", { class: "vacio", text: "Sin reporte todavía." })); return; }
+  panel.append(el("div", { class: "nota", text: "Corrida: " + hora(estado.corrida && estado.corrida.generado_en) }));
+  if (r.error) { panel.append(el("p", { class: "estado-error", text: "❌ Error: " + r.error })); return; }
+  if (!r.titular) {
+    panel.append(el("p", { text: r.resultado || r.resultado_crudo || "Sin novedades." })); return;
+  }
+  panel.append(el("p", { class: "estado-ok", text: "✅ " + r.titular }));
+  if ((r.metricas || []).length) panel.append(el("div", {}, r.metricas.map(m => el("span", { class: "chip", text: `${m.valor} ${m.etiqueta}` }))));
+  (r.items || []).forEach(it => {
+    const caratula = (estado.causas.find(c => c.rit === it.rit) || {}).caratula || it.titulo || "";
+    panel.append(el("div", { class: "bloque" },
+      el("b", { text: it.rit || "" }), caratula ? ` "${caratula}"` : "", it.etiqueta ? el("span", { class: "chip", text: it.etiqueta }) : null,
+      el("div", { class: "det", text: it.detalle || "" })));
+  });
+  (r.notas || []).forEach(n => panel.append(el("div", { class: "nota", text: "• " + n })));
+  const mias = estado.decisiones.filter(d => d.origen === p.clave);
+  if (mias.length) panel.append(el("div", { class: "solo-info", text: `${mias.length} decisión(es) tuya(s) de este personaje en «Tus decisiones».` }));
+}
+
+function renderDecisiones(panel) {
+  panel.append(el("h2", { text: "Tus decisiones" }),
+    el("div", { class: "rol", text: "Lo que requiere algo de tu parte" }));
+  if (!estado.decisiones.length) { panel.append(el("p", { class: "estado-ok", text: "✅ Nada pendiente de tu parte" })); return; }
+  estado.decisiones.forEach(d => panel.append(tarjetaDecision(d)));
+}
+function tarjetaDecision(d) {
+  const tarjeta = el("div", { class: "decision " + (d.urgencia || "media") },
+    el("b", { text: d.rit || "" }), d.caratula ? ` "${d.caratula}"` : "", el("div", { text: d.que }),
+    el("div", { class: "origen", text: d.accionable ? "" : "Solo informativo — se resuelve fuera de la oficina" }));
+  if (!d.accionable) return tarjeta;
+  const etiqueta = d.tipo === "cierre" ? "Confirmar cierre" : "Marcar pedido como cerrado";
+  const pregunta = d.tipo === "cierre" ? `¿Confirmar el cierre de la causa ${d.rit}?` : `¿Marcar como cerrado el pedido de ${d.rit}?`;
+  const caja = el("div", { class: "confirmar" }, pregunta, el("br"));
+  const si = el("button", { type: "button", text: "Sí, confirmar", onclick: () => ejecutar(d, si, no) });
+  const no = el("button", { type: "button", class: "no", text: "Cancelar", onclick: () => { caja.classList.remove("visible"); boton.style.display = ""; } });
+  const boton = el("button", { type: "button", text: etiqueta, onclick: () => { caja.classList.add("visible"); boton.style.display = "none"; } });
+  caja.append(si, no);
+  tarjeta.append(boton, caja);
+  return tarjeta;
+}
+async function ejecutar(d, si, no) {
+  si.disabled = no.disabled = true;
+  const ruta = d.tipo === "cierre" ? "/api/confirmar-cierre" : "/api/cerrar-pedido";
+  const cuerpo = d.tipo === "cierre" ? { rit: d.rit } : { thread_id: d.thread_id };
+  try {
+    const r = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN }, body: JSON.stringify(cuerpo) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    estado = j.estado; aviso("Listo: " + (d.tipo === "cierre" ? `causa ${d.rit} cerrada` : "pedido cerrado")); render();
+  } catch (e) { aviso("No se pudo: " + e.message, true); si.disabled = no.disabled = false; }
+}
+
+async function cargar() {
+  try {
+    const r = await fetch("/api/estado"); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    estado = j; render();
+  } catch (e) { document.getElementById("meta").textContent = "No se pudo leer el estado: " + e.message; }
+}
+document.getElementById("refrescar").addEventListener("click", cargar);
+cargar();
+</script>
+</body>
+</html>

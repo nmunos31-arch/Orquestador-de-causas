@@ -223,6 +223,7 @@ class TestArmarYEnviarPanel:
 class TestCorrerYEnviarPanel:
     def test_corre_las_fases_arma_el_panel_y_borra_el_contexto(self, tmp_path, monkeypatch):
         ruta_contexto = tmp_path / "_contexto_corrida.json"
+        ruta_ultima = tmp_path / "_ultima_corrida.json"
         ruta_contexto.write_text(json.dumps({"fecha_hoy": "2026-09-18", "corrida": "resto"}), encoding="utf-8")
         monkeypatch.setattr(ciclo.fases_smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [])
         monkeypatch.setattr(ciclo.cli_mod, "verificar_borradores_pendientes", lambda: {"pendientes": []})
@@ -236,11 +237,33 @@ class TestCorrerYEnviarPanel:
             ruta_contexto=ruta_contexto,
             ruta_registro_causas=tmp_path / "registro_causas.json",
             ruta_registro_ceco=tmp_path / "registro_ceco.json",
+            ruta_ultima_corrida=ruta_ultima,
         )
 
         assert resultado["fases"]["goteo"]["fase"] == "goteo"
         assert resultado["panel"]["correo_enviado"] is True
         assert not ruta_contexto.exists()
+        guardada = json.loads(ruta_ultima.read_text(encoding="utf-8"))
+        assert guardada["fecha_hoy"] == "2026-09-18"
+        assert [f["fase"] for f in guardada["fases"]] == list(ciclo.ORDEN_PANEL)
+
+    def test_fallo_al_guardar_la_ultima_corrida_no_rompe_el_ciclo(self, tmp_path, monkeypatch):
+        ruta_contexto = tmp_path / "_contexto_corrida.json"
+        ruta_contexto.write_text(json.dumps({"fecha_hoy": "2026-09-18", "corrida": "resto"}), encoding="utf-8")
+        monkeypatch.setattr(ciclo.fases_smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [])
+        monkeypatch.setattr(ciclo.cli_mod, "verificar_borradores_pendientes", lambda: {"pendientes": []})
+        monkeypatch.setattr(ciclo.panel_mod, "generar_panel_html", lambda *a, **k: "<html></html>")
+        monkeypatch.setattr(ciclo.gmail_personal_client, "construir_servicio", lambda permitir_login: object())
+        monkeypatch.setattr(ciclo.gmail_personal_client, "enviar_panel_estado", lambda *a, **k: {"id": "m"})
+        monkeypatch.setattr(ciclo.bitacora_mod, "registrar", lambda *a, **k: None)
+
+        resultado = ciclo.correr_y_enviar_panel(
+            ruta_contexto=ruta_contexto,
+            ruta_registro_causas=tmp_path / "registro_causas.json",
+            ruta_registro_ceco=tmp_path / "registro_ceco.json",
+            ruta_ultima_corrida=tmp_path / "no_existe_dir" / "_ultima_corrida.json",
+        )
+        assert resultado["panel"]["correo_enviado"] is True
 
 
 class TestAsegurarContexto:

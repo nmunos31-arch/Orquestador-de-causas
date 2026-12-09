@@ -497,12 +497,20 @@ def cmd_cerrar_pedido(args) -> int:
     if args.dry_run:
         _imprimir_json({"simulado": True, "accion": "cerrar-pedido", "thread_id": args.thread_id, "estado": args.estado})
         return 0
-    pedido = registro_mod.obtener_pedido(args.thread_id)
-    entrada = registro_mod.registrar_pedido(args.thread_id, {"estado": args.estado})
-    if pedido and pedido.get("label_id") and args.estado == "completo":
-        gmail_client.quitar_etiqueta_de_hilo(args.thread_id, pedido["label_id"])
-    _imprimir_json(entrada)
+    _imprimir_json(cerrar_pedido(args.thread_id, args.estado))
     return 0
+
+
+def cerrar_pedido(thread_id: str, estado: str, ruta=None) -> dict:
+    """Lógica de `cerrar-pedido`, reutilizable fuera de la CLI (la usa la
+    oficina): marca el estado y, si el pedido vino por etiqueta y queda
+    completo, le quita Esperando-Respuesta en Gmail."""
+    kwargs = {} if ruta is None else {"ruta": ruta}
+    pedido = registro_mod.obtener_pedido(thread_id, **kwargs)
+    entrada = registro_mod.registrar_pedido(thread_id, {"estado": estado}, **kwargs)
+    if pedido and pedido.get("label_id") and estado == "completo":
+        gmail_client.quitar_etiqueta_de_hilo(thread_id, pedido["label_id"])
+    return entrada
 
 
 def cmd_migrar_pedidos_bootstrap(args) -> int:

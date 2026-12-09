@@ -19,6 +19,7 @@ _panel_resumen_temp.json
 _panel_temp.html
 uso_tokens.jsonl
 cache_razonamiento.json
+_ultima_corrida.json
 *.lock
 *.tmp
 

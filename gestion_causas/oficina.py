@@ -1,0 +1,214 @@
+"""Datos y acciones de la "oficina": la vista interactiva que en el futuro
+reemplaza al correo del panel de estado.
+
+Cada fase del ciclo es un personaje con su último reporte (leído de
+`_ultima_corrida.json`, que escribe `ciclo.correr_y_enviar_panel`). Las
+decisiones de Nico que hoy se hacen a mano en los JSON o por CLI se
+resuelven con un clic:
+
+- confirmar el cierre de una causa con pago recibido
+  (`estado_acuerdo: pago_recibido_pendiente_confirmar` -> `causa_cerrada: true`);
+- cerrar un pedido que quedó en `gestion_manual` (misma lógica que
+  `cli cerrar-pedido --estado completo`).
+
+No calcula nada nuevo: reutiliza las funciones de `panel.py` que ya arman
+el correo, para que la oficina y el correo muestren lo mismo.
+"""
+
+from __future__ import annotations
+
+import json
+import unicodedata
+from datetime import date
+from pathlib import Path
+
+from . import bitacora as bitacora_mod
+from . import panel as panel_mod
+from . import registro as registro_mod
+
+RUTA_ULTIMA_CORRIDA = Path(__file__).parent / "_ultima_corrida.json"
+
+ESTADO_PAGO_PENDIENTE_CONFIRMAR = "pago_recibido_pendiente_confirmar"
+
+# Un personaje por fase, en el mismo orden en que el correo muestra el
+# resumen (ciclo.ORDEN_PANEL). `nombre` es el apodo del personaje; `rol` es
+# la misma etiqueta que usa el correo (panel._FASE_ETIQUETAS).
+PERSONAJES = (
+    {"clave": "calendario", "nombre": "Vigía", "rol": panel_mod._FASE_ETIQUETAS["calendario"]},
+    {"clave": "smu", "nombre": "Recepción", "rol": panel_mod._FASE_ETIQUETAS["smu"]},
+    {"clave": "goteo", "nombre": "Archivista", "rol": panel_mod._FASE_ETIQUETAS["goteo"]},
+    {"clave": "agenda", "nombre": "Redactora", "rol": panel_mod._FASE_ETIQUETAS["agenda"]},
+    {"clave": "seguimiento", "nombre": "Insistidor", "rol": panel_mod._FASE_ETIQUETAS["seguimiento"]},
+)
+
+
+class DecisionInvalida(ValueError):
+    """La decisión pedida no corresponde al estado actual del registro
+    (causa inexistente, ya cerrada, pedido que no está en gestión manual...)."""
+
+
+def _sin_tildes(texto: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn"
+    ).lower()
+
+
+def cargar_ultima_corrida(ruta: Path = RUTA_ULTIMA_CORRIDA) -> dict | None:
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return None
+    try:
+        return json.loads(ruta.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+
+
+def _estado_personaje(reporte: dict | None) -> str:
+    if reporte is None:
+        return "sin_datos"
+    if reporte.get("error"):
+        return "error"
+    if not reporte.get("titular") and str(reporte.get("resultado", "")).startswith("No aplica"):
+        return "no_aplica"
+    return "ok"
+
+
+def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_cerrados: set) -> list:
+    """Lee el estado vivo de los registros (no el de la última corrida), para
+    que una decisión ya tomada desaparezca apenas se confirma."""
+    decisiones = []
+    for causa in causas_registro.values():
+        if causa.get("causa_cerrada") or causa.get("estado_acuerdo") != ESTADO_PAGO_PENDIENTE_CONFIRMAR:
+            continue
+        demandante = causa.get("demandante") or causa.get("trabajador_demandado") or ""
+        decisiones.append({
+            "tipo": "cierre",
+            "accionable": True,
+            "origen": "goteo",
+            "rit": causa.get("rit", ""),
+            "caratula": panel_mod._caratula(demandante, causa.get("empresa", "")),
+            "que": f"Pago recibido para {demandante} — confirmar cierre de la causa",
+            "urgencia": "alta",
+        })
+    for thread_id, pedido in pedidos_registro.items():
+        if pedido.get("estado") != "gestion_manual" or pedido.get("rit") in rits_cerrados:
+            continue
+        decisiones.append({
+            "tipo": "pedido",
+            "accionable": True,
+            "origen": "seguimiento",
+            "rit": pedido.get("rit", ""),
+            "thread_id": pedido.get("thread_id") or thread_id,
+            "caratula": "",
+            "que": (
+                f"Causa sin audiencia agendada, sin respuesta ({pedido.get('tipo', '')}) — "
+                "requiere gestión manual. Al resolverla, márcala como cerrada."
+            ),
+            "urgencia": "alta",
+        })
+    return decisiones
+
+
+def _es_cubierta_por_accionable(accion: dict) -> bool:
+    que = _sin_tildes(accion.get("que", ""))
+    return "confirmar cierre" in que or "gestion manual" in que
+
+
+def estado_oficina(
+    hoy: date | None = None,
+    *,
+    ruta_ultima_corrida: Path = RUTA_ULTIMA_CORRIDA,
+    ruta_causas: Path = registro_mod.RUTA_REGISTRO_CAUSAS,
+    ruta_pedidos: Path = registro_mod.RUTA_REGISTRO_PEDIDOS,
+    ruta_seguimiento: Path = registro_mod.RUTA_REGISTRO_SEGUIMIENTO,
+) -> dict:
+    """Todo lo que la oficina muestra, como un dict serializable a JSON."""
+    if hoy is None:
+        hoy = date.today()
+    corrida = cargar_ultima_corrida(ruta_ultima_corrida)
+    fases = (corrida or {}).get("fases") or []
+    reportes = {f.get("fase"): f for f in fases if isinstance(f, dict)}
+
+    mapa_ruta = (corrida or {}).get("mapa_audiencias_ruta")
+    causas = panel_mod.estado_causas(
+        hoy=hoy, ruta=ruta_causas, ruta_mapa_audiencias=Path(mapa_ruta) if mapa_ruta else None
+    )
+    for c in causas:
+        c["caratula"] = panel_mod._caratula(c.get("demandante", ""), c.get("empresa", ""))
+    mapa_caratulas = {c["rit"]: c["caratula"] for c in causas if c.get("rit")}
+    pedidos = panel_mod.pedidos_abiertos_para_panel(
+        hoy=hoy, ruta_pedidos=ruta_pedidos, ruta_seguimiento=ruta_seguimiento, ruta_causas=ruta_causas
+    )
+
+    causas_registro = registro_mod.cargar_registro_causas(ruta_causas)
+    rits_cerrados = {c.get("rit") for c in causas_registro.values() if c.get("causa_cerrada")}
+    accionables = _decisiones_accionables(
+        causas_registro, registro_mod.cargar_registro_pedidos(ruta_pedidos), rits_cerrados
+    )
+    for d in accionables:
+        d["caratula"] = d["caratula"] or mapa_caratulas.get(d["rit"], "")
+
+    informativas = []
+    for a in panel_mod.acciones_consolidadas(fases, causas, pedidos, (corrida or {}).get("borradores_pendientes")):
+        if _es_cubierta_por_accionable(a):
+            continue
+        informativas.append({**a, "tipo": None, "accionable": False, "caratula": mapa_caratulas.get(a.get("rit", ""), "")})
+
+    orden_urgencia = {"alta": 0, "media": 1, "baja": 2}
+    decisiones = sorted(
+        accionables + informativas,
+        key=lambda d: (not d["accionable"], orden_urgencia.get(d.get("urgencia"), 1), d.get("rit") or ""),
+    )
+
+    personajes = []
+    for p in PERSONAJES:
+        reporte = reportes.get(p["clave"])
+        personajes.append({
+            **p,
+            "estado": _estado_personaje(reporte),
+            "reporte": reporte,
+            "pendientes": sum(1 for d in decisiones if d.get("origen") == p["clave"]),
+        })
+
+    return {
+        "hoy": hoy.isoformat(),
+        "corrida": (
+            {k: corrida.get(k) for k in ("fecha_hoy", "corrida", "generado_en")} if corrida else None
+        ),
+        "personajes": personajes,
+        "decisiones": decisiones,
+        "causas": [c for c in causas if c.get("fase") != "Cerrada"],
+        "pedidos": pedidos,
+    }
+
+
+def confirmar_cierre(rit: str, *, ruta_causas: Path = registro_mod.RUTA_REGISTRO_CAUSAS) -> dict:
+    """Marca `causa_cerrada: true` en una causa con pago recibido pendiente
+    de confirmar. Rechaza cualquier otro estado, para que un clic nunca
+    cierre una causa que el ciclo no propuso cerrar."""
+    causa = registro_mod.obtener_causa(rit, ruta=ruta_causas)
+    if causa is None:
+        raise DecisionInvalida(f"No existe la causa {rit} en el registro.")
+    if causa.get("causa_cerrada"):
+        raise DecisionInvalida(f"La causa {rit} ya está cerrada.")
+    if causa.get("estado_acuerdo") != ESTADO_PAGO_PENDIENTE_CONFIRMAR:
+        raise DecisionInvalida(f"La causa {rit} no tiene un pago recibido pendiente de confirmar.")
+    entrada = registro_mod.registrar_causa(causa.get("rit") or rit, {"causa_cerrada": True}, ruta=ruta_causas)
+    bitacora_mod.registrar("Oficina: Nico confirmó el cierre de la causa", rit=entrada.get("rit"))
+    return entrada
+
+
+def cerrar_pedido_manual(thread_id: str, *, ruta_pedidos: Path = registro_mod.RUTA_REGISTRO_PEDIDOS) -> dict:
+    """Cierra (estado `completo`) un pedido que estaba en `gestion_manual`,
+    con la misma lógica que `cli cerrar-pedido` (incluye quitar la etiqueta
+    Esperando-Respuesta en Gmail si el pedido vino por etiqueta)."""
+    from . import cli as cli_mod  # import diferido: cli arrastra los clientes de Google
+
+    pedido = registro_mod.obtener_pedido(thread_id, ruta=ruta_pedidos)
+    if pedido is None:
+        raise DecisionInvalida(f"No existe el pedido {thread_id} en el registro.")
+    if pedido.get("estado") != "gestion_manual":
+        raise DecisionInvalida(f"El pedido {thread_id} no está en gestión manual.")
+    entrada = cli_mod.cerrar_pedido(thread_id, "completo", ruta=ruta_pedidos)
+    bitacora_mod.registrar("Oficina: Nico cerró un pedido en gestión manual", rit=entrada.get("rit"))
+    return entrada

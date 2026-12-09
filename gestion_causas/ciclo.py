@@ -37,8 +37,9 @@ llamarlas de más en las corridas de la tarde/noche)."""
 from __future__ import annotations
 
 import json
+import os
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from gestion_causas import bitacora as bitacora_mod
@@ -55,6 +56,11 @@ from gestion_causas.fases import seguimiento as fases_seguimiento
 from gestion_causas.fases import smu as fases_smu
 
 RUTA_CONTEXTO_DEFAULT = Path(__file__).parent / "_contexto_corrida.json"
+
+# Último resumen de corrida, persistido para que la oficina
+# (`oficina_servidor.py`) pueda mostrar el reporte de cada fase sin depender
+# del correo. Se sobreescribe en cada corrida.
+RUTA_ULTIMA_CORRIDA = Path(__file__).parent / "_ultima_corrida.json"
 
 FASES_SOLO_CORRIDA_MANANA = {"seguimiento", "calendario"}
 
@@ -199,11 +205,34 @@ def _armar_y_enviar_panel(
     return resultado
 
 
+def _guardar_ultima_corrida(resultado: dict, ruta: Path = RUTA_ULTIMA_CORRIDA) -> None:
+    """Persiste el resumen de la corrida en `ruta` (escritura atómica) para
+    la oficina. Nunca lanza: una falla acá se anota en la bitácora y no
+    afecta la corrida ni el correo."""
+    try:
+        borradores = (resultado.get("panel") or {}).get("borradores")
+        datos = {
+            "fecha_hoy": resultado.get("fecha_hoy"),
+            "corrida": resultado.get("corrida"),
+            "generado_en": datetime.now().isoformat(timespec="seconds"),
+            "fases": _resumen_como_lista(resultado.get("fases") or {}, resultado.get("corrida") == "manana"),
+            "borradores_pendientes": borradores.get("pendientes") if isinstance(borradores, dict) else None,
+            "mapa_audiencias_ruta": resultado.get("mapa_audiencias_ruta"),
+        }
+        ruta = Path(ruta)
+        temporal = Path(str(ruta) + ".tmp")
+        temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        os.replace(temporal, ruta)
+    except Exception as e:
+        bitacora_mod.registrar(f"Ciclo: no se pudo guardar el resumen para la oficina ({type(e).__name__}: {e})")
+
+
 def correr_y_enviar_panel(
     ruta_contexto: Path = RUTA_CONTEXTO_DEFAULT,
     *,
     ruta_registro_causas: Path = registro_mod.RUTA_REGISTRO_CAUSAS,
     ruta_registro_ceco: Path = registro_mod.RUTA_REGISTRO_CECO,
+    ruta_ultima_corrida: Path = RUTA_ULTIMA_CORRIDA,
 ) -> dict:
     """Punto de entrada completo: `correr()` (las 5 fases) + `panel` (armar
     y enviar el panel de estado). Borra `ruta_contexto` al final, como hacía
@@ -219,6 +248,7 @@ def correr_y_enviar_panel(
         ruta_registro_causas=ruta_registro_causas,
         mapa_audiencias_ruta=resultado.get("mapa_audiencias_ruta"),
     )
+    _guardar_ultima_corrida(resultado, ruta_ultima_corrida)
 
     try:
         Path(ruta_contexto).unlink(missing_ok=True)
