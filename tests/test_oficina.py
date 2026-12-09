@@ -52,6 +52,16 @@ class TestEstadoOficina:
         assert e["decisiones"][-1]["accionable"] is False  # la acción informativa de goteo
         assert sum(d["rit"] == "O-1-2026" and d["accionable"] for d in e["decisiones"]) == 1  # sin duplicar
 
+    def test_pedido_en_gestion_manual_indica_cual_es(self, rutas):
+        registro_mod.registrar_pedido("hilo-1", {
+            "rit": "o-2-2026", "destinatario": "roman@x.cl", "items_pedidos": ["EERR"],
+        }, ruta=rutas["ruta_pedidos"])
+        pedido = next(d for d in oficina.estado_oficina(HOY, **rutas)["decisiones"] if d["tipo"] == "pedido")
+        assert pedido["caratula"] == "Soto con SMU"
+        assert "Destinatario: roman@x.cl" in pedido["detalle"]
+        assert "Enviado: 2026-11-20" in pedido["detalle"]
+        assert "Pedido: EERR" in pedido["detalle"]
+
     def test_sin_corrida_guardada(self, rutas):
         rutas["ruta_ultima_corrida"].unlink()
         e = oficina.estado_oficina(HOY, **rutas)

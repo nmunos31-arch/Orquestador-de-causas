@@ -93,17 +93,32 @@ def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_
     for thread_id, pedido in pedidos_registro.items():
         if pedido.get("estado") != "gestion_manual" or pedido.get("rit") in rits_cerrados:
             continue
+        rit = pedido.get("rit") or ""
+        causa = causas_registro.get(registro_mod.normalizar_rit(rit)) if rit else None
+        caratula = ""
+        if causa:
+            caratula = panel_mod._caratula(
+                causa.get("demandante") or causa.get("trabajador_demandado") or "", causa.get("empresa", "")
+            )
+        detalle = []
+        if pedido.get("destinatario"):
+            detalle.append(f"Destinatario: {pedido['destinatario']}")
+        if pedido.get("fecha_envio"):
+            detalle.append(f"Enviado: {pedido['fecha_envio']}")
+        if pedido.get("items_pedidos"):
+            detalle.append("Pedido: " + ", ".join(str(i) for i in pedido["items_pedidos"]))
         decisiones.append({
             "tipo": "pedido",
             "accionable": True,
             "origen": "seguimiento",
-            "rit": pedido.get("rit", ""),
+            "rit": rit,
             "thread_id": pedido.get("thread_id") or thread_id,
-            "caratula": "",
+            "caratula": caratula,
             "que": (
                 f"Causa sin audiencia agendada, sin respuesta ({pedido.get('tipo', '')}) — "
                 "requiere gestión manual. Al resolverla, márcala como cerrada."
             ),
+            "detalle": detalle,
             "urgencia": "alta",
         })
     return decisiones

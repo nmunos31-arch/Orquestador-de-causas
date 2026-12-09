@@ -339,7 +339,8 @@ function renderDecisiones(panel) {
 }
 function tarjetaDecision(d) {
   const tarjeta = el("div", { class: "decision " + (d.urgencia || "media") },
-    el("b", { text: d.rit || "" }), d.caratula ? ` "${d.caratula}"` : "", el("div", { text: d.que }),
+    el("b", { text: d.rit || (d.tipo === "pedido" ? "Pedido sin RIT registrado" : "") }), d.caratula ? ` "${d.caratula}"` : "", el("div", { text: d.que }),
+    (d.detalle || []).map(t => el("div", { class: "nota", text: t })),
     el("div", { class: "origen", text: d.accionable ? "" : "Solo informativo — se resuelve fuera de la oficina" }));
   if (!d.accionable) return tarjeta;
   const etiqueta = d.tipo === "cierre" ? "Confirmar cierre" : "Marcar pedido como cerrado";
