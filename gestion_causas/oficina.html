@@ -6,87 +6,83 @@
 <title>Oficina · Gestión de causas</title>
 <style>
   :root {
-    --piso: #c9b79c; --piso2: #bfac8f; --pared: #3b4a6b; --pared2: #2f3b57;
-    --mesa: #8a5a33; --mesa2: #6b4325; --tinta: #1f2937; --papel: #fffaf0;
-    --ok: #16a34a; --alerta: #f59e0b; --error: #dc2626; --gris: #9ca3af;
+    --fondo: #eef1fb; --fondo2: #dfe5f6; --tinta: #1e2340; --suave: #6b7394; --linea: #d5dbef;
+    --tarjeta: #ffffff; --azul: #4f6bed; --ok: #16a34a; --alerta: #f59e0b; --error: #e5484d; --gris: #98a0bd;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Courier New", ui-monospace, monospace; color: var(--tinta);
-         background: var(--pared2); min-height: 100vh; }
-  header { background: var(--pared); color: #fff; padding: 12px 20px; display: flex; gap: 16px;
-           align-items: baseline; flex-wrap: wrap; border-bottom: 4px solid #232d45; }
-  header h1 { font-size: 18px; margin: 0; letter-spacing: 1px; }
-  header .meta { font-size: 13px; opacity: .85; }
-  header button { margin-left: auto; font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer;
-                  background: #fff; border: 2px solid #232d45; }
-  main { display: flex; align-items: flex-start; }
-  #oficina { flex: 1; padding: 24px; min-width: 0;
-    background:
-      repeating-conic-gradient(var(--piso) 0 25%, var(--piso2) 0 50%) 0 0 / 48px 48px; min-height: calc(100vh - 56px); }
-  .sala { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 22px; max-width: 1000px; margin: 0 auto; }
-  .puesto { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; position: relative; }
-  .puesto:focus-visible .mesa, .puesto:hover .mesa { outline: 4px solid #fff; }
-  .puesto.sel .mesa { outline: 4px solid #2563eb; }
-  .persona { height: 108px; display: flex; align-items: flex-end; justify-content: center; position: relative; z-index: 1; margin-bottom: -26px; }
-  .persona svg { width: 96px; height: 96px; shape-rendering: crispEdges; }
-  .mesa { position: relative; background: var(--mesa); border: 4px solid var(--mesa2); border-bottom-width: 10px;
-          padding: 30px 8px 8px; min-height: 92px; }
-  .mesa::before { content: ""; position: absolute; left: 12px; top: 6px; width: 38px; height: 22px; background: #111827;
-                  border: 3px solid #4b5563; }
-  .mesa.ok::before { box-shadow: inset 0 0 0 20px #14532d; }
-  .mesa.alerta::before { box-shadow: inset 0 0 0 20px #b45309; }
-  .mesa.error::before { box-shadow: inset 0 0 0 20px #991b1b; }
-  .cartel { background: var(--papel); border: 3px solid var(--tinta); padding: 3px 6px; font-size: 12px; font-weight: 700; }
-  .cartel small { display: block; font-weight: 400; font-size: 10px; color: #4b5563; margin-top: 1px; }
-  .sello { position: absolute; right: -8px; top: -8px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px;
-           display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff;
-           border: 3px solid var(--tinta); }
-  .sello.ok { background: var(--ok); } .sello.alerta { background: var(--alerta); color: var(--tinta); }
-  .sello.error { background: var(--error); } .sello.gris { background: var(--gris); }
-  .puesto.decisiones .mesa { background: #4b5563; border-color: #2d3748; }
-  .puesto.decisiones .mesa::before { display: none; }
-  .puesto.decisiones .mesa { padding-top: 34px; }
-  @keyframes saludo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-  .persona.levanta svg { animation: saludo .9s steps(2) infinite; }
-  @media (prefers-reduced-motion: reduce) { .persona.levanta svg { animation: none; } }
-
-  aside { width: 420px; max-width: 100%; background: var(--papel); border-left: 6px solid var(--tinta);
-          min-height: calc(100vh - 56px); padding: 18px; position: sticky; top: 0; align-self: stretch; overflow-wrap: anywhere; }
-  aside h2 { margin: 0 0 2px; font-size: 18px; }
-  aside .rol { color: #4b5563; font-size: 13px; margin-bottom: 10px; }
-  .vacio { color: #6b7280; font-size: 14px; }
-  .chip { display: inline-block; background: #e5e7eb; border: 2px solid var(--tinta); padding: 1px 7px; margin: 0 4px 4px 0; font-size: 12px; }
-  .bloque { border-left: 4px solid var(--gris); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 13px; }
-  .bloque b { font-size: 13px; }
-  .bloque .det { color: #4b5563; }
-  .estado-ok { color: #166534; font-weight: 700; } .estado-error { color: #991b1b; font-weight: 700; }
-  .nota { font-size: 12px; color: #6b7280; margin: 2px 0; }
-  .decision { border: 3px solid var(--tinta); background: #fff; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
-  .decision.alta { border-left: 10px solid var(--error); } .decision.media { border-left: 10px solid var(--alerta); }
-  .decision.baja { border-left: 10px solid var(--gris); }
-  .decision .origen { font-size: 11px; color: #6b7280; margin-top: 2px; }
-  .decision button { margin-top: 8px; font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer;
-                     background: var(--ok); color: #fff; border: 3px solid var(--tinta); }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; color: var(--tinta);
+         background: radial-gradient(1200px 700px at 40% 0%, #f7f8ff 0%, var(--fondo) 55%, var(--fondo2) 100%); min-height: 100vh; }
+  header { padding: 14px 24px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  header .meta { font-size: 13px; color: var(--suave); }
+  header button { margin-left: auto; font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: var(--tarjeta);
+                  border: 1px solid var(--linea); border-radius: 999px; color: var(--tinta); box-shadow: 0 1px 2px rgba(30,35,64,.06); }
+  header button:hover { border-color: var(--azul); }
+  main { display: flex; gap: 18px; padding: 0 24px 24px; align-items: flex-start; }
+  #oficina { flex: 1; min-width: 0; }
+  #escena { width: 100%; height: auto; display: block; }
+  aside { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 14px 16px;
+             box-shadow: 0 6px 24px rgba(40,55,120,.08); overflow-wrap: anywhere; }
+  .tarjeta h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+  .fila { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 7px 8px; border-radius: 10px;
+          font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .fila:hover, .fila.sel { background: #eef1fb; }
+  .fila .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .fila .nombre { font-size: 14px; font-weight: 600; flex: 1; }
+  .chip-estado { font-size: 10px; font-weight: 700; letter-spacing: .6px; padding: 3px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .c-ok { background: var(--ok); } .c-alerta { background: var(--alerta); color: #3b2a00; } .c-error { background: var(--error); } .c-gris { background: var(--gris); }
+  #detalle h3 { margin: 0 0 2px; font-size: 18px; }
+  .rol { color: var(--suave); font-size: 13px; margin-bottom: 10px; }
+  .vacio { color: var(--suave); font-size: 14px; margin: 0; }
+  .chip { display: inline-block; background: #eef1fb; border-radius: 999px; padding: 2px 9px; margin: 0 4px 4px 0; font-size: 12px; }
+  .bloque { border-left: 3px solid var(--linea); padding: 3px 0 3px 10px; margin: 8px 0; font-size: 13px; }
+  .bloque .det { color: var(--suave); }
+  .estado-ok { color: #15803d; font-weight: 600; } .estado-error { color: #b42318; font-weight: 600; }
+  .nota { font-size: 12px; color: var(--suave); margin: 3px 0; }
+  .decision { border: 1px solid var(--linea); background: #fff; padding: 10px 12px; margin: 8px 0; font-size: 13px; border-radius: 12px; border-left-width: 6px; }
+  .decision.alta { border-left-color: var(--error); } .decision.media { border-left-color: var(--alerta); } .decision.baja { border-left-color: var(--gris); }
+  .decision .origen { font-size: 11px; color: var(--suave); margin-top: 2px; }
+  .decision button { margin-top: 8px; font: inherit; font-weight: 600; font-size: 13px; padding: 7px 14px; cursor: pointer;
+                     background: var(--ok); color: #fff; border: 0; border-radius: 999px; }
   .decision button:disabled { opacity: .5; cursor: wait; }
-  .decision .confirmar { display: none; margin-top: 8px; padding: 8px; background: #fef3c7; border: 2px dashed var(--tinta); }
+  .decision .confirmar { display: none; margin-top: 8px; padding: 10px; background: #fff7e0; border: 1px dashed #e0b44a; border-radius: 10px; }
   .decision .confirmar.visible { display: block; }
-  .decision .confirmar button.no { background: #fff; color: var(--tinta); margin-left: 6px; }
-  .solo-info { font-size: 11px; color: #6b7280; margin-top: 6px; }
-  #aviso { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: #fff;
-           padding: 8px 14px; font-size: 13px; display: none; z-index: 10; border: 3px solid #fff; }
+  .decision .confirmar button.no { background: #fff; color: var(--tinta); border: 1px solid var(--linea); margin-left: 6px; }
+  .solo-info { font-size: 12px; color: var(--suave); margin-top: 8px; }
+  #aviso { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: #fff;
+           padding: 9px 16px; font-size: 13px; display: none; z-index: 10; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
   #aviso.error { background: var(--error); }
-  @media (max-width: 860px) { main { flex-direction: column; } aside { width: 100%; min-height: 0; position: static; border-left: 0; border-top: 6px solid var(--tinta); } }
+
+  /* Escena isométrica */
+  .pod { cursor: pointer; outline: none; }
+  .pod:hover .pill-caja, .pod:focus-visible .pill-caja { stroke: var(--azul); stroke-width: 2.5; }
+  .pod .pill-caja { stroke: var(--linea); stroke-width: 1.5; }
+  .pod.sel .pill-caja { stroke: var(--azul); stroke-width: 3; }
+  .cable-pulso { stroke-dasharray: 7 17; animation: fluye 1.1s linear infinite; }
+  .cable-pulso.rapido { animation-duration: .6s; }
+  @keyframes fluye { to { stroke-dashoffset: -24; } }
+  .persona { transform-box: fill-box; transform-origin: 50% 100%; }
+  .persona.levanta { animation: saludo 1s ease-in-out infinite; }
+  @keyframes saludo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  .halo { animation: latido 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes latido { 0%,100% { opacity: .35; } 50% { opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { .cable-pulso, .persona.levanta, .halo { animation: none; } }
+  @media (max-width: 960px) { main { flex-direction: column; } aside { width: 100%; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>🏢 OFICINA · GESTIÓN DE CAUSAS</h1>
+  <h1>🏢 Oficina · Gestión de causas</h1>
   <span class="meta" id="meta">Cargando…</span>
   <button id="refrescar" type="button">Actualizar</button>
 </header>
 <main>
-  <section id="oficina" aria-label="Oficina"><div class="sala" id="sala"></div></section>
-  <aside id="panel" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></aside>
+  <section id="oficina" aria-label="Oficina"><svg id="escena" viewBox="0 0 1100 640" role="group" aria-label="Plano isométrico de la oficina"></svg></section>
+  <aside>
+    <div class="tarjeta"><h2>Estado de la oficina</h2><div id="lista"></div></div>
+    <div class="tarjeta" id="detalle" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></div>
+  </aside>
 </main>
 <div id="aviso" role="status"></div>
 
@@ -126,25 +122,27 @@ const PALETAS = {
   seguimiento: { H: "#6b7280", S: "#e8b98d", C: "#ea580c", P: "#1f2937", B: "#111827", K: "#111827" },
   decisiones:  { H: "#1f2937", S: "#f2c9a0", C: "#0f766e", P: "#111827", B: "#111827", K: "#111827" },
 };
-function sprite(clave, levantaMano) {
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...hijos) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  hijos.flat().forEach(h => { if (h) e.append(h); });
+  return e;
+}
+// Figurita pixelada de pie: devuelve un <g> con su base en (0,0).
+function figura(clave, levantaMano, px) {
   const pal = PALETAS[clave] || PALETAS.decisiones;
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 12 16");
-  svg.setAttribute("aria-hidden", "true");
+  const g = sv("g", { transform: `translate(${-6 * px},${-16 * px})` });
   SPRITE.forEach((fila, y) => {
     [...fila].forEach((ch, x) => {
       let c = ch;
-      if (levantaMano && x === 0 && y >= 10 && y <= 11) c = ".";            // baja el brazo original
-      if (levantaMano && x === 0 && y >= 6 && y <= 9) c = "S";  // brazo arriba
+      if (levantaMano && x === 0 && y >= 10 && y <= 11) c = ".";
+      if (levantaMano && x === 0 && y >= 6 && y <= 9) c = "S";
       if (c === "." || !pal[c]) return;
-      const r = document.createElementNS(NS, "rect");
-      r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", 1); r.setAttribute("height", 1);
-      r.setAttribute("fill", pal[c]);
-      svg.appendChild(r);
+      g.append(sv("rect", { x: x * px, y: y * px, width: px + 0.6, height: px + 0.6, fill: pal[c] }));
     });
   });
-  return svg;
+  return g;
 }
 
 // ---- Utilidades -----------------------------------------------------------
@@ -168,34 +166,136 @@ function hora(iso) {
   return isNaN(d) ? iso : d.toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
 }
 
-// ---- Render de la oficina -------------------------------------------------
-function claseEstado(p) {
-  if (p.estado === "error") return "error";
-  if (p.pendientes > 0) return "alerta";
-  if (p.estado === "ok") return "ok";
-  return "";
+// ---- Escena isométrica ----------------------------------------------------
+const U = 30, OX = 550, OY = 305;                 // tamaño de baldosa y origen en pantalla
+const P = (gx, gy, z = 0) => [OX + (gx - gy) * U, OY + (gx + gy) * U / 2 - z];
+const pts = a => a.map(p => p.join(",")).join(" ");
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f))));
+  return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
 }
-function puesto(clave, nombre, rol, claseMesa, sello, claseSello, levanta, extra) {
-  const b = el("button", { type: "button", class: "puesto " + (extra || "") + (seleccion === clave ? " sel" : ""),
-                           "aria-label": `${nombre}: ${rol}`, onclick: () => { seleccion = clave; render(); } },
-    sello ? el("span", { class: "sello " + claseSello, text: sello }) : null,
-    el("div", { class: "persona" + (levanta ? " levanta" : "") }, sprite(clave, levanta)),
-    el("div", { class: "mesa " + claseMesa }, el("div", { class: "cartel" }, nombre, el("small", { text: rol }))));
-  return b;
+// Caja isométrica; base en altura z0, alto h.
+function caja(gx, gy, w, d, z0, h, color, opts = {}) {
+  const t = z0 + h, st = opts.stroke ? { stroke: opts.stroke, "stroke-width": opts.sw || 2, "stroke-linejoin": "round" } : {};
+  const A = P(gx, gy, t), B = P(gx + w, gy, t), C = P(gx + w, gy + d, t), D = P(gx, gy + d, t);
+  const Cb = P(gx + w, gy + d, z0), Db = P(gx, gy + d, z0), Bb = P(gx + w, gy, z0);
+  return sv("g", {},
+    sv("polygon", { points: pts([D, C, Cb, Db]), fill: opts.izq || shade(color, .86), ...st }),
+    sv("polygon", { points: pts([B, C, Cb, Bb]), fill: shade(color, .7), ...st }),
+    sv("polygon", { points: pts([A, B, C, D]), fill: color, class: "top", ...st }));
+}
+const COLORES = { calendario: "#7aa2f7", smu: "#6fd3a0", goteo: "#c39bf5", agenda: "#f59ac0", seguimiento: "#f6a96b", decisiones: "#5fd9cc" };
+const VERDE = "#22c55e", AMBAR = "#f59e0b", ROJO = "#e5484d", GRIS = "#98a0bd";
+
+function infoEstado(p) {            // texto y color del chip de estado de un personaje
+  if (p.estado === "error") return { t: "ERROR", c: "error", col: ROJO };
+  if (p.pendientes > 0) return { t: "ESPERA TU DECISIÓN", c: "alerta", col: AMBAR };
+  if (p.estado === "ok") return { t: "LISTO", c: "ok", col: VERDE };
+  if (p.estado === "no_aplica") return { t: "NO APLICA HOY", c: "gris", col: GRIS };
+  return { t: "SIN DATOS", c: "gris", col: GRIS };
+}
+function personajesConDecisiones() {
+  const total = estado.decisiones.length;
+  const dec = { clave: "decisiones", nombre: "Tus decisiones", rol: total ? `${total} pendiente${total === 1 ? "" : "s"}` : "Nada pendiente",
+                estado: total ? "ok" : "ok", pendientes: total };
+  return [...estado.personajes, dec];
+}
+function pastilla(cx, cy, nombre, chip, sel) {
+  const ancho = Math.max(nombre.length * 8, chip.t.length * 6.4 + 8) + 30;
+  const g = sv("g", { class: "pill" });
+  g.append(sv("rect", { class: "pill-caja", x: cx - ancho / 2, y: cy - 19, width: ancho, height: 40, rx: 20, fill: "#fff" }));
+  const t1 = sv("text", { x: cx, y: cy - 3, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#1e2340" }); t1.textContent = nombre;
+  const cw = chip.t.length * 6.4 + 14;
+  g.append(t1, sv("rect", { x: cx - cw / 2, y: cy + 3, width: cw, height: 14, rx: 7, fill: chip.col }));
+  const t2 = sv("text", { x: cx, y: cy + 13.2, "text-anchor": "middle", "font-size": 9, "font-weight": 700, "letter-spacing": ".5", fill: chip.col === AMBAR ? "#3b2a00" : "#fff" });
+  t2.textContent = chip.t; g.append(t2);
+  return g;
+}
+function renderEscena() {
+  const svg = document.getElementById("escena");
+  svg.replaceChildren();
+  // Piso: losa con grosor y baldosas ajedrezadas
+  svg.append(caja(-9, -9, 18, 18, -16, 16, "#e9edf8"));
+  const piso = sv("g", {});
+  for (let x = -9; x < 9; x++) for (let y = -9; y < 9; y++) {
+    const par = (x + y + 18) % 2 === 0;
+    piso.append(sv("polygon", { points: pts([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)]), fill: par ? "#eef1fb" : "#e4e9f7" }));
+  }
+  svg.append(piso);
+
+  const lista = personajesConDecisiones();
+  const R = 6.6;
+  const pos = lista.map((p, k) => { const a = (k * 60 - 120) * Math.PI / 180; return { p, cx: R * Math.cos(a), cy: R * Math.sin(a) }; });
+
+  // Cables del centro a cada puesto
+  const cables = sv("g", { "stroke-linecap": "round", fill: "none" });
+  pos.forEach(({ p, cx, cy }) => {
+    const ei = infoEstado(p), a = P(0, 0), b = P(cx, cy);
+    cables.append(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#cfd6ee", "stroke-width": 7 }));
+    if (p.estado !== "sin_datos" && p.estado !== "no_aplica")
+      cables.append(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: ei.col, "stroke-width": 3.5,
+                                 class: "cable-pulso" + (ei.c === "alerta" ? " rapido" : "") }));
+  });
+  svg.append(cables);
+
+  // Centro: el registro de causas (el "cerebro" de la oficina)
+  const hub = sv("g", {});
+  hub.append(caja(-1.1, -1.1, 2.2, 2.2, 0, 8, "#fde68a"), caja(-0.65, -0.65, 1.3, 1.3, 8, 34, "#fbbf24"));
+  const topHub = P(0, 0, 54);
+  hub.append(sv("ellipse", { cx: topHub[0], cy: topHub[1], rx: 22, ry: 11, fill: "#fff3b0", class: "halo" }));
+  svg.append(hub);
+
+  // Puestos, de atrás hacia delante
+  const frente = [];
+  [...pos].sort((a, b) => (a.cx + a.cy) - (b.cx + b.cy)).forEach(({ p, cx, cy }) => {
+    const color = COLORES[p.clave], ei = infoEstado(p), sel = seleccion === p.clave;
+    const g = sv("g", { class: "pod" + (sel ? " sel" : ""), tabindex: 0, role: "button", "aria-label": `${p.nombre}: ${p.rol}` });
+    g.addEventListener("click", () => { seleccion = p.clave; render(); });
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seleccion = p.clave; render(); } });
+    g.append(caja(cx - 1.6, cy - 1.6, 3.2, 3.2, 0, 8, shade(color, 1.12), sel ? { stroke: "#4f6bed", sw: 3 } : {}));
+    g.append(caja(cx - 0.95, cy - 1.4, 1.9, 0.9, 8, 15, "#b98a5e"));           // escritorio
+    g.append(caja(cx - 0.4, cy - 1.15, 0.8, 0.1, 23, 15, "#2d3250", { izq: ei.col }));  // monitor
+    const pie = P(cx + 0.1, cy + 0.55, 8);
+    g.append(sv("ellipse", { cx: pie[0], cy: pie[1], rx: 22, ry: 7, fill: "rgba(30,35,64,.22)" }));
+    const levanta = p.pendientes > 0;
+    const fig = sv("g", { transform: `translate(${pie[0]},${pie[1]})` }, sv("g", { class: "persona" + (levanta ? " levanta" : "") }, figura(p.clave, levanta, 4.5)));
+    g.append(fig);
+    if (p.pendientes > 0 || p.estado === "error") {
+      const bx = pie[0] + 26, by = pie[1] - 82;
+      g.append(sv("circle", { cx: bx, cy: by, r: 11, fill: p.estado === "error" ? ROJO : AMBAR, stroke: "#fff", "stroke-width": 2.5 }));
+      const tx = sv("text", { x: bx, y: by + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: p.estado === "error" ? "#fff" : "#3b2a00" });
+      tx.textContent = p.estado === "error" ? "!" : String(p.pendientes); g.append(tx);
+    }
+    svg.append(g);
+    const pb = P(cx, cy + 1.6, 0);
+    frente.push({ g, pb, p, ei, sel });
+  });
+  // Pastillas con nombre y estado, encima de todo y dentro del mismo grupo clicable
+  const capa = sv("g", {});
+  frente.forEach(({ pb, p, ei, sel }) => {
+    const pill = sv("g", { class: "pod" + (sel ? " sel" : ""), role: "presentation" }, pastilla(pb[0], pb[1] + 20, p.nombre, ei, sel));
+    pill.addEventListener("click", () => { seleccion = p.clave; render(); });
+    capa.append(pill);
+  });
+  svg.append(capa);
+  const hb = P(0, 1.7, 0), n = estado.causas.length;
+  const etiqueta = sv("g", {}, pastilla(hb[0], hb[1] + 14, "Registro de causas", { t: `${n} ACTIVA${n === 1 ? "" : "S"}`, col: "#d99a00" }, false));
+  svg.append(etiqueta);
+}
+function renderLista() {
+  const lista = document.getElementById("lista");
+  lista.replaceChildren();
+  personajesConDecisiones().forEach(p => {
+    const ei = infoEstado(p);
+    lista.append(el("button", { type: "button", class: "fila" + (seleccion === p.clave ? " sel" : ""), onclick: () => { seleccion = p.clave; render(); } },
+      el("span", { class: "punto", style: `background:${ei.col}` }), el("span", { class: "nombre", text: p.nombre }),
+      el("span", { class: "chip-estado c-" + ei.c, text: p.clave === "decisiones" && !p.pendientes ? "AL DÍA" : ei.t })));
+  });
 }
 function render() {
-  const sala = document.getElementById("sala");
-  sala.replaceChildren();
-  const accionables = estado.decisiones.filter(d => d.accionable).length;
-  estado.personajes.forEach(p => {
-    const sello = p.estado === "error" ? "!" : p.pendientes > 0 ? String(p.pendientes) : p.estado === "ok" ? "✓" : p.estado === "no_aplica" ? "–" : "?";
-    const cs = p.estado === "error" ? "error" : p.pendientes > 0 ? "alerta" : p.estado === "ok" ? "ok" : "gris";
-    sala.append(puesto(p.clave, p.nombre, p.rol, claseEstado(p), sello, cs, p.pendientes > 0));
-  });
-  const total = estado.decisiones.length;
-  sala.append(puesto("decisiones", "Tus decisiones", total ? `${total} pendiente${total === 1 ? "" : "s"}` : "Nada pendiente",
-    "", total ? String(total) : "✓", total ? "alerta" : "ok", accionables > 0, "decisiones"));
-
+  renderEscena();
+  renderLista();
   const c = estado.corrida;
   document.getElementById("meta").textContent = c
     ? `Última corrida: ${hora(c.generado_en)} (${c.corrida === "manana" ? "mañana" : "resto del día"}) · ${estado.causas.length} causas activas`
@@ -205,12 +305,12 @@ function render() {
 
 // ---- Panel lateral --------------------------------------------------------
 function renderPanel() {
-  const panel = document.getElementById("panel");
+  const panel = document.getElementById("detalle");
   panel.replaceChildren();
   if (!seleccion) { panel.append(el("p", { class: "vacio", text: "Haz clic en un personaje para ver su último reporte." })); return; }
   if (seleccion === "decisiones") return renderDecisiones(panel);
   const p = estado.personajes.find(x => x.clave === seleccion);
-  panel.append(el("h2", { text: p.nombre }), el("div", { class: "rol", text: p.rol }));
+  panel.append(el("h3", { text: p.nombre }), el("div", { class: "rol", text: p.rol }));
   const r = p.reporte;
   if (!r) { panel.append(el("p", { class: "vacio", text: "Sin reporte todavía." })); return; }
   panel.append(el("div", { class: "nota", text: "Corrida: " + hora(estado.corrida && estado.corrida.generado_en) }));
@@ -232,7 +332,7 @@ function renderPanel() {
 }
 
 function renderDecisiones(panel) {
-  panel.append(el("h2", { text: "Tus decisiones" }),
+  panel.append(el("h3", { text: "Tus decisiones" }),
     el("div", { class: "rol", text: "Lo que requiere algo de tu parte" }));
   if (!estado.decisiones.length) { panel.append(el("p", { class: "estado-ok", text: "✅ Nada pendiente de tu parte" })); return; }
   estado.decisiones.forEach(d => panel.append(tarjetaDecision(d)));
