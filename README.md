@@ -59,8 +59,9 @@ corrida posterior, se cierra solo.
   tarea programada no se toca). Escribe un test por incidente, arregla, commitea en esa
   rama y **no hace push, merge ni toca registros, tokens ni correos**. Máx. 2 envíos por
   incidente, con 24 h entre envíos.
-- **Es opt-in** (modifica código y gasta tokens): activa el envío automático con
-  `export GESTION_CAUSAS_AUTOREPARAR=1`, o dispáralo a mano:
+- **Envío automático activo por defecto** (modifica código y gasta tokens, de ahí los
+  límites de arriba). Apágalo con `export GESTION_CAUSAS_AUTOREPARAR=0`; también puedes
+  dispararlo a mano:
 
 ```bash
 python -m gestion_causas.cli incidentes            # lista los abiertos (--todos incluye resueltos)

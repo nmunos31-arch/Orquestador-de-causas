@@ -106,3 +106,10 @@ def test_resolver_a_mano_y_reaparicion_reabre(ruta):
     assert incidentes.cargar_incidentes(ruta)[fp]["estado"] == "resuelto"
     incidentes.registrar_problemas([{"fase": "goteo", "mensaje": "KeyError", "tipo": "codigo"}], AHORA, ruta)
     assert incidentes.cargar_incidentes(ruta)[fp]["estado"] == "abierto"
+
+
+def test_activo_por_defecto_y_se_apaga_con_cero(monkeypatch):
+    monkeypatch.delenv("GESTION_CAUSAS_AUTOREPARAR", raising=False)
+    assert incidentes._autoreparar_activo() is True
+    monkeypatch.setenv("GESTION_CAUSAS_AUTOREPARAR", "0")
+    assert incidentes._autoreparar_activo() is False

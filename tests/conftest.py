@@ -20,8 +20,8 @@ def _bitacora_temporal(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _incidentes_aislados(tmp_path, monkeypatch):
     """El trabajador 'incidentes' escribe su registro y puede abrir sesiones
-    de Claude: en tests, registro en tmp y autorreparación siempre apagada."""
+    de Claude: en tests, registro en tmp y autorreparación apagada salvo que el test la active."""
     from gestion_causas import registro
 
     monkeypatch.setattr(registro, "RUTA_REGISTRO_INCIDENTES", tmp_path / "registro_incidentes.json")
-    monkeypatch.delenv("GESTION_CAUSAS_AUTOREPARAR", raising=False)
+    monkeypatch.setenv("GESTION_CAUSAS_AUTOREPARAR", "0")

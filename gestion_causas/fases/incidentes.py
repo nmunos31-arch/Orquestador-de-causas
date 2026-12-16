@@ -12,9 +12,9 @@ Flujo (Python puro; Claude solo interviene en el paso 4, y solo si se activa):
 4. Envía a Claude TODOS los incidentes de código pendientes en una sola
    sesión (`claude -p` dentro de un `git worktree` nuevo, en una rama
    `claude/incidente-*`: el código que usa la tarea programada no se toca).
-   Solo si `GESTION_CAUSAS_AUTOREPARAR=1` (o con `enviar_pendientes(forzar=True)`
-   / el comando `incidentes-enviar`): modifica código y cuesta tokens, así que
-   es opt-in. Máx. `MAX_INTENTOS` envíos por incidente, con `COOLDOWN_HORAS`
+   Activo por defecto; se apaga con `GESTION_CAUSAS_AUTOREPARAR=0` (también se
+   puede disparar a mano con el comando `incidentes-enviar`). Modifica código
+   y cuesta tokens, por eso el límite: máx. `MAX_INTENTOS` envíos por incidente, con `COOLDOWN_HORAS`
    entre envíos.
 
 Los problemas de credenciales (tokens vencidos, login) NO se envían a Claude:
@@ -238,7 +238,8 @@ def enviar_pendientes(
 
 
 def _autoreparar_activo() -> bool:
-    return os.environ.get("GESTION_CAUSAS_AUTOREPARAR", "").strip() in ("1", "true", "si", "sí")
+    """Activo por defecto; `GESTION_CAUSAS_AUTOREPARAR=0` lo apaga."""
+    return os.environ.get("GESTION_CAUSAS_AUTOREPARAR", "1").strip().lower() not in ("0", "false", "no")
 
 
 def correr(
