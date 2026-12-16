@@ -478,7 +478,12 @@ def _invocar_minuta_laboral(carpeta: Path, rit: str) -> dict:
     prompt = (
         f"/minuta-laboral {carpeta}\n\n"
         f"Trabajá únicamente sobre la carpeta de la causa {rit} indicada arriba "
-        "(ya tiene la plantilla, la demanda y los documentos de prueba disponibles)."
+        "(ya tiene la plantilla, la demanda y los documentos de prueba disponibles).\n\n"
+        "Esta es una corrida automática y nadie va a responder: no hagas preguntas ni "
+        "esperes confirmación en ningún paso. Usá los datos que extraigas de los "
+        "documentos, escribí [POR CONFIRMAR] donde falte un dato (ej. fecha y hora de "
+        "la audiencia) o tengas dudas, omití los escritos que no se puedan hacer sin "
+        "ese dato y completá el flujo hasta dejar la minuta .docx en la carpeta."
     )
     return reasoning.invocar_skill(prompt, carpeta)
 

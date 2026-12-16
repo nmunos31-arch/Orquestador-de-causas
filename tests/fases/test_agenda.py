@@ -388,12 +388,11 @@ class TestArmarCuerpoOfrecimiento:
             "Estimado Román:\n\n"
             "En esta causa, con audiencia única fijada para el 15 de octubre de 2026 "
             "(en 14 días), se demanda lo siguiente:\n\n"
-            "Pérez:\n"
             "Recargo 30%: $500.000\n"
             "Devolución AFC: $200.000\n"
             "Total: $700.000\n\n"
-            "Por lo anterior, consulto si hago un ofrecimiento por $420.000 para don/doña "
-            "Pérez, equivalente al 60% del total\n\n\n"
+            "Por lo anterior, consulto si hago un ofrecimiento por $420.000, "
+            "equivalente al 60% del total\n\n\n"
             "Atentamente,"
         )
 
@@ -836,7 +835,10 @@ class TestProcesarOfrecimientoIntegracion:
         })
         self._mock_evaluacion(
             monkeypatch,
-            demandantes=[{"apellido": "O'Brien & <Hijos>", "monto_recargo_30": 500000, "monto_afc": 200000}],
+            demandantes=[
+                {"apellido": "O'Brien & <Hijos>", "monto_recargo_30": 500000, "monto_afc": 200000},
+                {"apellido": "Pérez", "monto_recargo_30": 300000, "monto_afc": 100000},
+            ],
         )
         monkeypatch.setattr(agenda.bitacora_mod, "registrar", lambda *a, **k: None)
 
@@ -862,3 +864,16 @@ class TestProcesarOfrecimientoIntegracion:
         # doblemente escapados.
         assert "<br>" in cuerpo
         assert "&lt;br&gt;" not in cuerpo
+
+
+def test_la_minuta_automatica_pide_no_preguntar_y_marcar_lo_pendiente(tmp_path, monkeypatch):
+    """En `claude -p` nadie responde: si la skill espera confirmación termina
+    sin escribir el .docx (M-183-2026, diciembre 2026)."""
+    prompts = []
+    monkeypatch.setattr(agenda.reasoning, "invocar_skill", lambda prompt, carpeta: prompts.append(prompt) or {"ok": True})
+
+    agenda._invocar_minuta_laboral(tmp_path, "M-1-2026")
+
+    assert "corrida automática" in prompts[0]
+    assert "no hagas preguntas" in prompts[0]
+    assert "[POR CONFIRMAR]" in prompts[0]
