@@ -1,5 +1,6 @@
 from gestion_causas.carpetas import (
     abreviar_empresa,
+    apellido_paterno,
     buscar_carpeta_existente_por_rit,
     copiar_archivo_local,
     crear_carpeta_causa,
@@ -238,3 +239,17 @@ class TestCarpetaDestinoPorTipoAudiencia:
         carpeta_causa = tmp_path / "Perez con Alvi"
         assert carpeta_destino_por_tipo_audiencia(carpeta_causa, "Ambiguo") == carpeta_causa
         assert carpeta_destino_por_tipo_audiencia(carpeta_causa, None) == carpeta_causa
+
+
+class TestApellidoPaterno:
+    def test_nombre_completo_devuelve_el_paterno_no_el_materno(self):
+        assert apellido_paterno("Nayaret Damaris Echeverría Cruces") == "Echeverría"
+
+    def test_apellidos_compuestos(self):
+        assert apellido_paterno("JUAN DE LA FUENTE SAN MARTIN") == "De La Fuente"
+
+    def test_nombre_y_un_solo_apellido(self):
+        assert apellido_paterno("Juan Perez") == "Perez"
+
+    def test_vacio(self):
+        assert apellido_paterno("") == ""

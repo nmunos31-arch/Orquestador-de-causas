@@ -519,6 +519,40 @@ def cmd_responder_audiencia(args) -> int:
     return 0
 
 
+def responder_causa(rit: str, respuesta: str, *, nota: str = "", ruta_causas=None, ruta_pedidos=None) -> dict:
+    """Lógica de `responder-causa`, reutilizable fuera de la CLI (la usa la
+    oficina): anota la novedad y, con "recibido", cierra los pedidos abiertos
+    de la causa."""
+    rutas = {}
+    if ruta_causas is not None:
+        rutas["ruta_causas"] = ruta_causas
+    if ruta_pedidos is not None:
+        rutas["ruta_pedidos"] = ruta_pedidos
+    abiertos = registro_mod.pedidos_abiertos(
+        **({"ruta": ruta_pedidos} if ruta_pedidos is not None else {}),
+        **({"ruta_causas": ruta_causas} if ruta_causas is not None else {}),
+    )
+    entrada = registro_mod.registrar_novedad_causa(rit, respuesta, nota=nota, **rutas)
+    if respuesta == "recibido":
+        for pedido in abiertos:
+            if pedido.get("rit") and registro_mod.normalizar_rit(pedido["rit"]) == registro_mod.normalizar_rit(rit):
+                cerrar_pedido(pedido["thread_id"], "completo", ruta=ruta_pedidos)
+    return entrada
+
+
+def cmd_responder_causa(args) -> int:
+    """Fase 'post_audiencia': Nico informa qué pasó con una causa con pedidos abiertos."""
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "responder-causa", "rit": args.rit, "respuesta": args.respuesta})
+        return 0
+    entrada = responder_causa(args.rit, args.respuesta, nota=args.nota)
+    bitacora_mod.registrar(
+        f"Novedad de la causa: {args.respuesta}" + (f" — {args.nota}" if args.nota else ""), rit=args.rit
+    )
+    _imprimir_json(entrada)
+    return 0
+
+
 def cmd_incidentes(args) -> int:
     from gestion_causas.fases import incidentes as incidentes_mod
     registro = incidentes_mod.cargar_incidentes()
@@ -1150,6 +1184,13 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--nueva-fecha", help="AAAA-MM-DD de la nueva audiencia (para 'reprogramada')")
     p.add_argument("--nota", default="")
     p.set_defaults(func=cmd_responder_audiencia)
+
+    p = sub.add_parser("responder-causa", help="Fase 'post_audiencia': informa qué pasó con una causa con pedidos abiertos")
+    p.add_argument("--rit", required=True)
+    p.add_argument("--respuesta", required=True, choices=sorted(registro_mod.RESPUESTAS_CAUSA))
+    p.add_argument("--nota", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_responder_causa)
 
     p = sub.add_parser("incidentes", help="Trabajador 'incidentes': lista los incidentes técnicos abiertos")
     p.add_argument("--todos", action="store_true", help="Incluye los resueltos")

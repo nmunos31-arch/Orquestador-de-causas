@@ -46,6 +46,26 @@ python -m gestion_causas.cli responder-audiencia --rit O-1-2026 --resultado <opc
 La fase guarda fecha y tipo de las audiencias futuras (`audiencia_seguimiento`),
 así que solo pregunta por audiencias vistas en el calendario desde su primera corrida.
 
+### ¿Qué pasó con la causa?
+
+El Relator también pregunta, una vez por causa, por las causas vigentes con pedidos
+abiertos del Insistidor. Se responde desde la oficina o con:
+
+```bash
+python -m gestion_causas.cli responder-causa --rit O-1-2026 --respuesta <opción> [--nota "..."]
+```
+
+| `--respuesta` | Efecto |
+|---|---|
+| `sigue_pendiente` | Se sigue insistiendo; no vuelve a preguntar por 14 días |
+| `recibido` | Cierra los pedidos abiertos de la causa |
+| `no_insistir` | `sin_insistencia: true`; se siguen leyendo las respuestas |
+| `terminada` | `causa_cerrada: true` |
+| `acuerdo` | `estado_acuerdo = pendiente_pago` |
+
+El Insistidor no toma pedidos de causas terminadas: cerradas, con `etapa_procesal`
+o con `estado_acuerdo`.
+
 ## Trabajador `incidentes` (los errores van a una sesión de Claude)
 
 Al final de cada ciclo reúne los problemas técnicos (fases con error, excepciones en

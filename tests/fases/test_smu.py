@@ -1,4 +1,5 @@
 import json
+import re
 
 from gestion_causas import registro as registro_mod
 from gestion_causas.fases import smu
@@ -816,3 +817,31 @@ class TestCrearBorradorDeDocumentos:
         smu.correr({"fecha_hoy": "2026-09-16"}, ruta_registro_causas=tmp_path / "registro_causas.json")
 
         assert any("borrador" in m.lower() for m in mensajes_bitacora)
+
+
+class TestNombreDeCarpetaConApellidoPaterno:
+    def test_la_carpeta_nueva_usa_el_apellido_paterno(self, tmp_path, monkeypatch):
+        apellidos = []
+        monkeypatch.setattr(smu.carpetas_mod, "buscar_carpeta_existente_por_rit", lambda rit: None)
+        monkeypatch.setattr(
+            smu.carpetas_mod, "crear_carpeta_causa",
+            lambda apellido, empresa, rit: apellidos.append(apellido) or tmp_path,
+        )
+        monkeypatch.setattr(smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [{"id": "thread-1"}])
+        monkeypatch.setattr(smu.gmail_client, "leer_hilo", lambda thread_id: [{
+            "id": "msg-1", "thread_id": "thread-1", "sender": "persona@smu.cl", "subject": "DEMANDA",
+            "cuerpo_texto": re.sub(
+                r"Demandante:.*", "Demandante: Nayaret Damaris Echeverría Cruces", CUERPO_CUADRO_ALVI
+            ),
+            "adjuntos": [],
+        }])
+        monkeypatch.setattr(smu.gmail_client, "obtener_o_crear_etiqueta", lambda nombre, color=None: "label-1")
+        monkeypatch.setattr(smu.gmail_client, "aplicar_etiqueta_a_hilo", lambda thread_id, label_id: None)
+        monkeypatch.setattr(smu.gmail_client, "listar_borradores_de_hilo", lambda thread_id: [])
+        monkeypatch.setattr(smu.gmail_client, "crear_borrador", lambda *a, **k: {"id": "draft-1"})
+        monkeypatch.setattr(smu.reasoning, "preguntar", lambda *a, **k: {"resumen": "Texto de prueba."})
+        monkeypatch.setattr(smu.bitacora_mod, "registrar", lambda *a, **k: None)
+
+        smu.correr({"fecha_hoy": "2026-09-16"}, ruta_registro_causas=tmp_path / "registro_causas.json")
+
+        assert apellidos == ["Echeverría"]

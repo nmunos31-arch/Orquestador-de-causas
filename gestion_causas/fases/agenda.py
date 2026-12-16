@@ -20,6 +20,7 @@ from pathlib import Path
 
 from gestion_causas import agenda as dias_mod
 from gestion_causas import bitacora as bitacora_mod
+from gestion_causas import carpetas as carpetas_mod
 from gestion_causas import gmail_client
 from gestion_causas import mapas as mapas_mod
 from gestion_causas import reasoning
@@ -209,48 +210,9 @@ def _armar_cuerpo_ofrecimiento(
     return cuerpo + pregunta + "\n\n\nAtentamente,"
 
 
-_CONECTORES_APELLIDO_COMPUESTO = {"san", "santa", "de", "del", "la", "las", "los", "von", "van", "mac", "mc", "di", "da", "dos"}
-
-
-def _consumir_apellido(tokens: list[str]) -> tuple[str, list[str]]:
-    """Saca del final de `tokens` un apellido (posiblemente compuesto, ej.
-    "San Martín", "De la Cruz"): el último token, más cualquier conector
-    (San/Santa/De/Del/...) que lo preceda. Devuelve (apellido, tokens
-    restantes)."""
-    if not tokens:
-        return "", tokens
-    tokens = list(tokens)
-    partes = [tokens.pop()]
-    while tokens and tokens[-1].lower() in _CONECTORES_APELLIDO_COMPUESTO:
-        partes.insert(0, tokens.pop())
-    return " ".join(p.title() for p in partes), tokens
-
-
-def _apellido_paterno(nombre_completo: str) -> str:
-    """Asume el formato chileno estándar "Nombre(s) ApellidoPaterno
-    ApellidoMaterno" (el registro no trae un campo de apellido separado):
-    saca primero el materno desde el final (respetando apellidos compuestos
-    como "San Martín" vía `_consumir_apellido`) y lo que queda después es el
-    paterno. Con un solo token (ej. "Sanhueza") lo devuelve tal cual; con
-    exactamente dos tokens asume "Nombre Apellido" (un solo apellido
-    conocido) y devuelve el segundo. Con nombres de pila que coincidan con
-    un conector (raro) o sin apellido paterno registrado, el heurístico
-    puede fallar — no hay forma confiable de resolverlo sin un campo
-    estructurado."""
-    tokens = nombre_completo.split()
-    if len(tokens) <= 1:
-        return tokens[0].title() if tokens else ""
-    if len(tokens) == 2:
-        return tokens[-1].title()
-
-    _materno, restantes = _consumir_apellido(tokens)
-    paterno, _restantes = _consumir_apellido(restantes)
-    return paterno
-
-
 def _armar_asunto_ofrecimiento(causa: dict, rit: str) -> str:
     demandante = causa.get("demandante", "")
-    apellido = _apellido_paterno(demandante) if demandante else rit
+    apellido = carpetas_mod.apellido_paterno(demandante) if demandante else rit
     empresa = causa.get("empresa", "")
     return f'Demanda laboral "{apellido} con {empresa}" Rit {rit}'
 

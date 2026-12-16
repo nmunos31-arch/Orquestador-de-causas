@@ -25,6 +25,7 @@ from pathlib import Path
 from . import bitacora as bitacora_mod
 from . import panel as panel_mod
 from . import registro as registro_mod
+from .fases.post_audiencia import resumen_pedido
 
 RUTA_ULTIMA_CORRIDA = Path(__file__).parent / "_ultima_corrida.json"
 
@@ -75,7 +76,7 @@ def _estado_personaje(reporte: dict | None) -> str:
     return "ok"
 
 
-def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_cerrados: set) -> list:
+def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_terminados: set) -> list:
     """Lee el estado vivo de los registros (no el de la última corrida), para
     que una decisión ya tomada desaparezca apenas se confirma."""
     decisiones = []
@@ -93,7 +94,8 @@ def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_
             "urgencia": "alta",
         })
     for thread_id, pedido in pedidos_registro.items():
-        if pedido.get("estado") != "gestion_manual" or pedido.get("rit") in rits_cerrados:
+        if pedido.get("estado") != "gestion_manual" or (
+                pedido.get("rit") and registro_mod.normalizar_rit(pedido["rit"]) in rits_terminados):
             continue
         rit = pedido.get("rit") or ""
         causa = causas_registro.get(registro_mod.normalizar_rit(rit)) if rit else None
@@ -154,7 +156,9 @@ def _audiencias(causas_registro: dict, mapa_audiencias: dict, caratulas: dict) -
 
 def _es_cubierta_por_accionable(accion: dict) -> bool:
     que = _sin_tildes(accion.get("que", ""))
-    return "confirmar cierre" in que or "gestion manual" in que or "que paso en la audiencia" in que
+    return any(f in que for f in (
+        "confirmar cierre", "gestion manual", "que paso en la audiencia", "que paso con la causa"
+    ))
 
 
 def estado_oficina(
@@ -184,9 +188,12 @@ def estado_oficina(
     )
 
     causas_registro = registro_mod.cargar_registro_causas(ruta_causas)
-    rits_cerrados = {c.get("rit") for c in causas_registro.values() if c.get("causa_cerrada")}
+    rits_terminados = {
+        registro_mod.normalizar_rit(c["rit"])
+        for c in causas_registro.values() if c.get("rit") and registro_mod.causa_terminada(c)
+    }
     accionables = _decisiones_accionables(
-        causas_registro, registro_mod.cargar_registro_pedidos(ruta_pedidos), rits_cerrados
+        causas_registro, registro_mod.cargar_registro_pedidos(ruta_pedidos), rits_terminados
     )
     for d in accionables:
         d["caratula"] = d["caratula"] or mapa_caratulas.get(d["rit"], "")
@@ -204,6 +211,19 @@ def estado_oficina(
             "fecha": a["fecha"],
             "urgencia": "alta",
             "opciones": registro_mod.RESULTADOS_AUDIENCIA,
+        })
+
+    for c in registro_mod.causas_por_preguntar(hoy=hoy, ruta_causas=ruta_causas, ruta_pedidos=ruta_pedidos):
+        accionables.append({
+            "tipo": "novedad",
+            "accionable": True,
+            "origen": "post_audiencia",
+            "rit": c["rit"],
+            "caratula": mapa_caratulas.get(c["rit"], "") or panel_mod._caratula(c["demandante"], c["empresa"]),
+            "que": "¿Qué pasó con esta causa?",
+            "detalle": [resumen_pedido(p) for p in c["pedidos"]],
+            "urgencia": "media",
+            "opciones": registro_mod.RESPUESTAS_CAUSA,
         })
 
     informativas = []
@@ -277,6 +297,23 @@ def responder_audiencia(
     except (KeyError, ValueError) as e:
         raise DecisionInvalida(str(e.args[0]) if e.args else str(e)) from e
     bitacora_mod.registrar(f"Oficina: Nico informó el resultado de la audiencia del {entrada['fecha']}: {resultado}", rit=rit)
+    return entrada
+
+
+def responder_causa(
+    rit: str, respuesta: str, *, nota: str = "",
+    ruta_causas: Path = registro_mod.RUTA_REGISTRO_CAUSAS,
+    ruta_pedidos: Path = registro_mod.RUTA_REGISTRO_PEDIDOS,
+) -> dict:
+    """Informa qué pasó con una causa con pedidos abiertos (misma lógica que
+    `cli responder-causa`)."""
+    from . import cli as cli_mod  # import diferido: cli arrastra los clientes de Google
+
+    try:
+        entrada = cli_mod.responder_causa(rit, respuesta, nota=nota, ruta_causas=ruta_causas, ruta_pedidos=ruta_pedidos)
+    except (KeyError, ValueError) as e:
+        raise DecisionInvalida(str(e.args[0]) if e.args else str(e)) from e
+    bitacora_mod.registrar(f"Oficina: Nico informó la novedad de la causa: {respuesta}", rit=rit)
     return entrada
 
 

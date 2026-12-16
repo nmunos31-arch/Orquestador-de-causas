@@ -267,6 +267,7 @@ def _evaluar_insistencia(
     ruta_registro_pedidos: Path,
     ruta_registro_seguimiento: Path,
     ruta_registro_causas: Path,
+    fecha_audiencia: str | None = None,
 ) -> str:
     """Rama mecánica (sin mensajes posteriores reales que interpretar):
     umbral por tipo (4 días hábiles para documentos, 24 horas —aproximadas
@@ -297,6 +298,11 @@ def _evaluar_insistencia(
             })
     registro_mod.sincronizar_avisos(thread_id, avisos, _tipo_aviso(pedido), rit, pendiente, ruta=ruta_registro_seguimiento)
 
+    # Un pedido en gestión manual vuelve a la cadencia apenas la causa aparece
+    # con audiencia en el calendario.
+    if fecha_audiencia and pedido.get("estado") == "gestion_manual":
+        registro_mod.registrar_pedido(thread_id, {"estado": "esperando"}, ruta=ruta_registro_pedidos)
+
     if tipo == "documentos":
         corresponde = dias_mod.dias_habiles_entre(fecha_envio, fecha_hoy) >= UMBRAL_DIAS_HABILES_INSISTENCIA_DOCUMENTOS
     else:
@@ -306,7 +312,8 @@ def _evaluar_insistencia(
         return "sin_novedad"
 
     cadencia = registro_mod.puede_insistir(
-        thread_id, hoy=fecha_hoy, ruta=ruta_registro_seguimiento, ruta_causas=ruta_registro_causas
+        thread_id, hoy=fecha_hoy, ruta=ruta_registro_seguimiento, ruta_causas=ruta_registro_causas,
+        fecha_audiencia=fecha_audiencia,
     )
     if not cadencia["puede"]:
         if "audiencia agendada" in cadencia.get("motivo", ""):
@@ -347,6 +354,7 @@ def _procesar_pedido(
     acciones: list[dict],
     items: list[dict],
     cache_hilos: dict,
+    mapa_audiencias: dict | None = None,
 ) -> str:
     """Ejecuta el paso 3 completo para un pedido abierto. Devuelve uno de:
     'completo', 'insistencia', 'recordatorio', 'gestion_manual',
@@ -362,6 +370,10 @@ def _procesar_pedido(
 
     mensajes_hilo = _leer_hilo_cacheado(thread_id, cache_hilos)
     momento_envio = _momento_envio(pedido, mensajes_hilo)
+    # `sin_insistencia` (registro_causas, por RIT): Nico pidió no insistir más en
+    # esa causa. Las respuestas se siguen revisando.
+    causa = registro_mod.obtener_causa(rit, ruta_registro_causas) if rit else None
+    sin_insistencia = bool((causa or {}).get("sin_insistencia"))
     posteriores = _mensajes_posteriores(thread_id, mensajes_hilo, momento_envio, rit, mapa_hilos)
     posteriores_reales = [
         m for m in posteriores if not seguimiento_mod.parece_cierre_sin_pedido(m.get("cuerpo_texto", ""))
@@ -411,7 +423,9 @@ def _procesar_pedido(
                 bitacora_mod.registrar("Seguimiento: pedido completado (documentos)", rit=rit)
                 return "completo"
 
-            creado, _draft_id = _crear_recordatorio_faltantes(pedido, faltantes, mensajes_hilo)
+            creado = False
+            if not sin_insistencia:
+                creado, _draft_id = _crear_recordatorio_faltantes(pedido, faltantes, mensajes_hilo)
             registro_mod.registrar_pedido(
                 thread_id, {"estado": "parcial", "items_recibidos": items_recibidos}, ruta=ruta_registro_pedidos
             )
@@ -430,9 +444,21 @@ def _procesar_pedido(
         # justamente el caso que evita insistir sobre un mensaje solo
         # informativo (ver docstring de _clasificar_pedido).
 
+    if sin_insistencia:
+        recordar_el = causa.get("recordar_el")
+        if recordar_el and fecha_hoy >= recordar_el:
+            acciones.append({
+                "rit": rit,
+                "que": f"Recordatorio que pediste: revisar el pedido sin respuesta ({tipo})",
+                "urgencia": "media",
+            })
+        registro_mod.registrar_pedido(thread_id, {}, ruta=ruta_registro_pedidos)
+        return "sin_novedad"
+
     return _evaluar_insistencia(
         pedido, fecha_hoy, mensajes_hilo, acciones, items,
         ruta_registro_pedidos, ruta_registro_seguimiento, ruta_registro_causas,
+        fecha_audiencia=((mapa_audiencias or {}).get(rit) or {}).get("fecha"),
     )
 
 
@@ -668,6 +694,8 @@ def correr(
             })
     pedidos_nuevos = len(verificacion["enviados"]) + len(etiqueta["creados"])
 
+    mapa_audiencias = mapas_mod.leer_mapa_audiencias(contexto_corrida).get("rit_a_audiencia") or {}
+
     abiertos = registro_mod.pedidos_abiertos(ruta=ruta_registro_pedidos, ruta_causas=ruta_registro_causas)
     if not abiertos:
         return {
@@ -694,7 +722,7 @@ def correr(
         resultado = _procesar_pedido(
             pedido, fecha_hoy, mapa_hilos,
             ruta_registro_pedidos, ruta_registro_seguimiento, ruta_registro_causas,
-            acciones, items, cache_hilos,
+            acciones, items, cache_hilos, mapa_audiencias,
         )
         if resultado == "completo":
             completados += 1

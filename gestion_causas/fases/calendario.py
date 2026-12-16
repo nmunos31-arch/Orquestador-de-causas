@@ -161,7 +161,7 @@ def _procesar_evento(
 
     campos = extraer_campos_cuadro(mensaje_origen.get("cuerpo_texto", "")) if mensaje_origen else {}
     ceco = buscar_ceco_en_mensajes([mensaje_origen]) if mensaje_origen else None
-    apellido = campos.get("demandante", "").split()[-1].title() if campos.get("demandante") else rit
+    apellido = carpetas_mod.apellido_paterno(campos["demandante"]) if campos.get("demandante") else rit
 
     carpeta = None
     demanda_guardada = False

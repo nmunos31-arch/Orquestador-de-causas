@@ -62,6 +62,45 @@ def sanear_nombre_windows(nombre: str) -> str:
     return limpio.rstrip(".")  # Windows no permite terminar en punto
 
 
+_CONECTORES_APELLIDO_COMPUESTO = {"san", "santa", "de", "del", "la", "las", "los", "von", "van", "mac", "mc", "di", "da", "dos"}
+
+
+def _consumir_apellido(tokens: list[str]) -> tuple[str, list[str]]:
+    """Saca del final de `tokens` un apellido (posiblemente compuesto, ej.
+    "San Martín", "De la Cruz"): el último token, más cualquier conector
+    (San/Santa/De/Del/...) que lo preceda. Devuelve (apellido, tokens
+    restantes)."""
+    if not tokens:
+        return "", tokens
+    tokens = list(tokens)
+    partes = [tokens.pop()]
+    while tokens and tokens[-1].lower() in _CONECTORES_APELLIDO_COMPUESTO:
+        partes.insert(0, tokens.pop())
+    return " ".join(p.title() for p in partes), tokens
+
+
+def apellido_paterno(nombre_completo: str) -> str:
+    """Asume el formato chileno estándar "Nombre(s) ApellidoPaterno
+    ApellidoMaterno" (el registro no trae un campo de apellido separado):
+    saca primero el materno desde el final (respetando apellidos compuestos
+    como "San Martín" vía `_consumir_apellido`) y lo que queda después es el
+    paterno. Con un solo token (ej. "Sanhueza") lo devuelve tal cual; con
+    exactamente dos tokens asume "Nombre Apellido" (un solo apellido
+    conocido) y devuelve el segundo. Con nombres de pila que coincidan con
+    un conector (raro) o sin apellido paterno registrado, el heurístico
+    puede fallar — no hay forma confiable de resolverlo sin un campo
+    estructurado."""
+    tokens = nombre_completo.split()
+    if len(tokens) <= 1:
+        return tokens[0].title() if tokens else ""
+    if len(tokens) == 2:
+        return tokens[-1].title()
+
+    _materno, restantes = _consumir_apellido(tokens)
+    paterno, _restantes = _consumir_apellido(restantes)
+    return paterno
+
+
 def nombre_carpeta_causa(apellido_demandante: str, empresa: str, rit: str) -> str:
     """Nombre canónico: '[Apellido] con [Empresa] [RIT]'."""
     empresa_abrev = abreviar_empresa(empresa)

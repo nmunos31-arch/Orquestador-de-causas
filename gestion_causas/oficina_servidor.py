@@ -91,6 +91,12 @@ def crear_manejador(token: str, rutas: dict | None = None):
                         fecha=cuerpo.get("fecha") or None, nueva_fecha=cuerpo.get("nueva_fecha") or None,
                         nota=str(cuerpo.get("nota", "")), **kwargs,
                     )
+                elif self.path == "/api/responder-causa":
+                    kwargs = {k: rutas[k] for k in ("ruta_causas", "ruta_pedidos") if k in rutas}
+                    oficina_mod.responder_causa(
+                        str(cuerpo.get("rit", "")), str(cuerpo.get("respuesta", "")),
+                        nota=str(cuerpo.get("nota", "")), **kwargs,
+                    )
                 else:
                     self._json(404, {"error": "No encontrado"})
                     return

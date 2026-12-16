@@ -415,6 +415,7 @@ function tarjetaDecision(d) {
     el("div", { class: "origen", text: d.accionable ? "" : "Solo informativo — se resuelve fuera de la oficina" }));
   if (!d.accionable) return tarjeta;
   if (d.tipo === "audiencia") return tarjetaAudiencia(d, tarjeta);
+  if (d.tipo === "novedad") return tarjetaNovedad(d, tarjeta);
   const etiqueta = d.tipo === "cierre" ? "Confirmar cierre" : "Marcar pedido como cerrado";
   const pregunta = d.tipo === "cierre" ? `¿Confirmar el cierre de la causa ${d.rit}?` : `¿Marcar como cerrado este pedido${d.rit ? " de " + d.rit : ""}?`;
   const caja = el("div", { class: "confirmar" }, pregunta, el("br"));
@@ -448,6 +449,26 @@ function tarjetaAudiencia(d, tarjeta) {
     } }));
   });
   tarjeta.append(botones, fecha, nota, confirmar);
+  return tarjeta;
+}
+function tarjetaNovedad(d, tarjeta) {
+  const nota = el("input", { type: "text", placeholder: "Nota (opcional)", style: "display:block;width:95%;margin-top:6px;font:inherit;padding:6px;" });
+  let elegido = null;
+  const confirmar = el("button", { type: "button", style: "display:none;margin-top:6px;", onclick: async () => {
+    confirmar.disabled = true;
+    try {
+      const r = await fetch("/api/responder-causa", { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN },
+        body: JSON.stringify({ rit: d.rit, respuesta: elegido, nota: nota.value }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      estado = j.estado; aviso(`Listo: novedad de ${d.rit} registrada`); render();
+    } catch (e) { aviso("No se pudo: " + e.message, true); confirmar.disabled = false; }
+  } });
+  const botones = el("div", {}, Object.entries(d.opciones || {}).map(([clave, texto]) =>
+    el("button", { type: "button", style: "margin:6px 6px 0 0;", text: texto.split(" (")[0], onclick: () => {
+      elegido = clave; confirmar.style.display = "inline-block"; confirmar.textContent = "Guardar: " + texto;
+    } })));
+  tarjeta.append(botones, nota, confirmar);
   return tarjeta;
 }
 async function ejecutar(d, si, no) {

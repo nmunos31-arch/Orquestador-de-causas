@@ -297,7 +297,7 @@ def correr(
 
         ceco = _buscar_ceco_en_mensajes(mensajes)
 
-        apellido = campos.get("demandante", "").split()[-1].title() if campos.get("demandante") else rit
+        apellido = carpetas_mod.apellido_paterno(campos["demandante"]) if campos.get("demandante") else rit
 
         carpeta_existente = carpetas_mod.buscar_carpeta_existente_por_rit(rit)
         carpeta = carpeta_existente or carpetas_mod.crear_carpeta_causa(apellido, empresa, rit)

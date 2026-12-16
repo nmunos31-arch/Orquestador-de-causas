@@ -332,6 +332,92 @@ def audiencias_sin_resultado(hoy=None, ruta: Path = RUTA_REGISTRO_CAUSAS) -> lis
     return pendientes
 
 
+# ── Novedades por causa (el Relator pregunta por los pedidos abiertos) ─────
+RESPUESTAS_CAUSA = {
+    "sigue_pendiente": "Sigue pendiente (seguir insistiendo)",
+    "recibido": "Ya respondieron (cerrar el pedido)",
+    "no_insistir": "No insistir más",
+    "terminada": "La causa terminó",
+    "acuerdo": "Hubo acuerdo (pago pendiente)",
+}
+DIAS_SIN_REPREGUNTAR = 14
+
+
+def causa_terminada(causa: dict) -> bool:
+    """Ya no hay nada que pedirle a nadie: cerrada, fuera del circuito de
+    audiencias (`etapa_procesal`) o con acuerdo (`estado_acuerdo`)."""
+    return not causa_vigente(causa) or bool(causa.get("estado_acuerdo"))
+
+
+def causas_por_preguntar(
+    hoy=None, ruta_causas: Path = RUTA_REGISTRO_CAUSAS, ruta_pedidos: Path = RUTA_REGISTRO_PEDIDOS
+) -> list:
+    """Causas vigentes con pedidos abiertos del Insistidor por las que hay que
+    preguntar qué pasó. Quedan fuera: las marcadas `sin_insistencia`, las que
+    ya tienen una pregunta de audiencia pendiente, los pedidos en
+    `gestion_manual` (ya son una decisión aparte) y las respondidas
+    "sigue_pendiente" hace menos de DIAS_SIN_REPREGUNTAR días. Cada elemento:
+    {"rit", "empresa", "demandante", "pedidos"}."""
+    hoy = date.today() if hoy is None else _parsear_fecha(hoy)
+    por_rit: dict = {}
+    for pedido in pedidos_abiertos(ruta=ruta_pedidos, ruta_causas=ruta_causas):
+        if pedido.get("rit") and pedido.get("estado") != "gestion_manual":
+            por_rit.setdefault(normalizar_rit(pedido["rit"]), []).append(pedido)
+
+    registro = cargar_registro_causas(ruta_causas)
+    con_audiencia_pendiente = {normalizar_rit(a["rit"]) for a in audiencias_sin_resultado(hoy=hoy, ruta=ruta_causas)}
+    resultado = []
+    for clave, pedidos in sorted(por_rit.items()):
+        causa = registro.get(clave)
+        if causa is None or causa.get("sin_insistencia") or clave in con_audiencia_pendiente:
+            continue
+        ultima = (causa.get("novedades") or [{}])[-1]
+        if (ultima.get("respuesta") == "sigue_pendiente"
+                and (hoy - _parsear_fecha(ultima["fecha"])).days < DIAS_SIN_REPREGUNTAR):
+            continue
+        resultado.append({
+            "rit": causa.get("rit") or clave, "empresa": causa.get("empresa", ""),
+            "demandante": causa.get("demandante", ""),
+            "pedidos": sorted(pedidos, key=lambda p: str(p.get("fecha_envio") or "")),
+        })
+    return resultado
+
+
+def registrar_novedad_causa(
+    rit: str,
+    respuesta: str,
+    *,
+    nota: str = "",
+    hoy=None,
+    ruta_causas: Path = RUTA_REGISTRO_CAUSAS,
+    ruta_pedidos: Path = RUTA_REGISTRO_PEDIDOS,
+) -> dict:
+    """Anota en `novedades` qué pasó con la causa y aplica su efecto sobre
+    ella. Cerrar los pedidos ("recibido") lo hace `cli.responder_causa`,
+    porque toca Gmail."""
+    if respuesta not in RESPUESTAS_CAUSA:
+        raise ValueError(f"Respuesta inválida '{respuesta}'. Opciones: {', '.join(RESPUESTAS_CAUSA)}")
+    hoy = date.today() if hoy is None else _parsear_fecha(hoy)
+    with _lock(ruta_causas):
+        registro = cargar_registro_causas(ruta_causas)
+        clave = normalizar_rit(rit)
+        causa = registro.get(clave)
+        if causa is None:
+            raise KeyError(f"La causa {rit} no está en el registro")
+        entrada = {"fecha": hoy.isoformat(), "respuesta": respuesta, "nota": nota}
+        causa["novedades"] = list(causa.get("novedades") or []) + [entrada]
+        if respuesta == "no_insistir":
+            causa["sin_insistencia"] = True
+        elif respuesta == "terminada":
+            causa["causa_cerrada"] = True
+        elif respuesta == "acuerdo":
+            causa["estado_acuerdo"] = "pendiente_pago"
+        causa["ultima_actualizacion"] = datetime.now().isoformat()
+        registro[clave] = causa
+        _guardar(ruta_causas, registro)
+    return entrada
+
+
 # ── Registro de CECO (locales) ────────────────────────────────────────────
 def cargar_registro_ceco(ruta: Path = RUTA_REGISTRO_CECO) -> dict:
     return _cargar(ruta)
@@ -478,6 +564,7 @@ def puede_insistir(
     ruta: Path = RUTA_REGISTRO_SEGUIMIENTO,
     ruta_feriados=None,
     ruta_causas: Path = RUTA_REGISTRO_CAUSAS,
+    fecha_audiencia: str | None = None,
 ) -> dict:
     """Aplica la cadencia acordada con el usuario: el 1er aviso siempre
     procede; el 2do solo si pasaron al menos 2 dias habiles desde el 1ro.
@@ -497,6 +584,9 @@ def puede_insistir(
       desde el aviso anterior.
     - Faltan 7 dias corridos o menos (incluida audiencia ya pasada): tier
       "cercano" — exige 1 dia habil desde el aviso anterior.
+
+    `fecha_audiencia` (la del calendario) manda sobre la del registro, que solo
+    se usa si no viene.
 
     Devuelve {"puede": bool, "n_aviso": int, "motivo": str}, donde
     `n_aviso` es el numero de aviso que correspondería crear a continuacion.
@@ -527,7 +617,7 @@ def puede_insistir(
     n_aviso = len(avisos) + 1
     rit = entrada.get("rit")
     causa = obtener_causa(rit, ruta_causas) if rit else None
-    fecha_audiencia = causa.get("fecha_audiencia") if causa else None
+    fecha_audiencia = fecha_audiencia or (causa.get("fecha_audiencia") if causa else None)
     if not fecha_audiencia:
         return {
             "puede": False, "n_aviso": n_aviso,
@@ -611,19 +701,18 @@ def pedidos_abiertos(
     """Pedidos que siguen requiriendo seguimiento (ver ESTADOS_PEDIDO_ABIERTO)
     — es lo que recorre la fase "seguimiento" en cada corrida, en vez de
     salir a buscar en Gmail cada vez. Excluye los pedidos cuyo `rit`
-    corresponde a una causa con `causa_cerrada: true` en registro_causas.json
-    — mismo criterio que `causas_para_goteo` — para no seguir insistiendo (ni
-    mostrando en el panel) por una causa que Nico ya cerró a mano, sin
-    depender de que alguien revise cada pedido uno por uno."""
-    rits_cerrados = {
-        entrada["rit"]
+    corresponde a una causa terminada (ver `causa_terminada`), para no seguir
+    insistiendo (ni mostrando en el panel) por ella, sin depender de que
+    alguien revise cada pedido uno por uno."""
+    terminadas = {
+        normalizar_rit(entrada["rit"])
         for entrada in cargar_registro_causas(ruta_causas).values()
-        if entrada.get("causa_cerrada") and entrada.get("rit")
+        if entrada.get("rit") and causa_terminada(entrada)
     }
     return [
         entrada for entrada in cargar_registro_pedidos(ruta).values()
         if entrada.get("estado", "esperando") in ESTADOS_PEDIDO_ABIERTO
-        and entrada.get("rit") not in rits_cerrados
+        and not (entrada.get("rit") and normalizar_rit(entrada["rit"]) in terminadas)
     ]
 
 
