@@ -18,11 +18,33 @@ diseño completo, y `docs/superpowers/plans/` para el historial de planes de imp
 | `agenda` | ✅ migrada (Plan A: borrador de ofrecimiento; Plan B: invocación de `/minuta-laboral`) |
 | `seguimiento` | ✅ migrada |
 | `calendario` | ✅ migrada |
+| `post_audiencia` | ✅ nueva: pregunta qué pasó tras cada audiencia de juicio/única |
 
 Las 5 fases están migradas y la tarea programada corre este driver
 (`python -m gestion_causas.ciclo`, ver `gestion_causas/orquestador/SKILL.md`).
 `gestion_causas/subagentes/*.md` se conservan como referencia histórica de las
 reglas de negocio de cada fase — ya no los ejecuta nadie.
+
+## Fase `post_audiencia` (¿qué pasó en la audiencia?)
+
+Cuando pasa la fecha de una audiencia **de juicio o única** de una causa **vigente**
+(no cerrada y sin `etapa_procesal`), el panel muestra cada corrida una acción de
+urgencia alta preguntando qué pasó, hasta que respondas:
+
+```bash
+python -m gestion_causas.cli responder-audiencia --rit O-1-2026 --resultado <opción> [--nueva-fecha AAAA-MM-DD] [--nota "..."]
+```
+
+| `--resultado` | Efecto |
+|---|---|
+| `espera_audiencia` | Hay que esperar nueva audiencia; deja de preguntar por esa fecha y retoma cuando aparezca otra en el calendario |
+| `suspendida` | Idem, anotada como suspendida |
+| `reprogramada` | Con `--nueva-fecha` actualiza `fecha_audiencia`; sin ella la toma del calendario |
+| `acuerdo` | `estado_acuerdo = pendiente_pago` (lo sigue goteo) |
+
+`python -m gestion_causas.cli audiencias-pendientes` lista lo que falta responder.
+La fase guarda fecha y tipo de las audiencias futuras (`audiencia_seguimiento`),
+así que solo pregunta por audiencias vistas en el calendario desde su primera corrida.
 
 ## Setup
 

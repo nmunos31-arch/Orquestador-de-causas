@@ -233,6 +233,104 @@ def causas_para_goteo(
     return resultado
 
 
+# ── Resultado de audiencias (fase 'post_audiencia') ───────────────────────
+# Qué pasó en una audiencia de juicio/única cuya fecha ya pasó. Lo informa
+# Nico (comando `responder-audiencia`); la fase `post_audiencia` pregunta
+# cada corrida hasta que haya respuesta para esa fecha.
+RESULTADOS_AUDIENCIA = {
+    "espera_audiencia": "Hay que esperar nueva audiencia (la audiencia continúa / se fijará otra fecha)",
+    "suspendida": "Se suspendió la audiencia",
+    "reprogramada": "Se reprogramó la audiencia (nueva fecha)",
+    "acuerdo": "Se llamó a acuerdo (conciliación)",
+}
+
+
+def causa_vigente(causa: dict) -> bool:
+    """Vigente = no cerrada y todavía en el circuito de audiencias (una causa
+    con `etapa_procesal`, ej. recurso de nulidad, ya salió de él)."""
+    return not causa.get("causa_cerrada") and not causa.get("etapa_procesal")
+
+
+def registrar_resultado_audiencia(
+    rit: str,
+    resultado: str,
+    *,
+    fecha: str | None = None,
+    nueva_fecha: str | None = None,
+    nota: str = "",
+    ruta: Path = RUTA_REGISTRO_CAUSAS,
+) -> dict:
+    """Anota qué pasó en la audiencia pendiente de respuesta de `rit` (la de
+    `audiencia_seguimiento`, o `fecha` si se indica). Efectos:
+    - agrega la respuesta a `audiencia_resultados` (así la fase deja de
+      preguntar por esa fecha);
+    - `acuerdo`: `estado_acuerdo = pendiente_pago`, que ya consume goteo;
+    - `reprogramada` con `nueva_fecha`: actualiza `fecha_audiencia` y el
+      seguimiento a la nueva fecha (si no se da, la toma del calendario la
+      fase en la corrida siguiente);
+    - `espera_audiencia`/`suspendida`: la fase retoma el seguimiento solo
+      cuando aparezca una nueva fecha en el calendario."""
+    if resultado not in RESULTADOS_AUDIENCIA:
+        raise ValueError(f"Resultado inválido '{resultado}'. Opciones: {', '.join(RESULTADOS_AUDIENCIA)}")
+    with _lock(ruta):
+        registro = cargar_registro_causas(ruta)
+        clave = normalizar_rit(rit)
+        causa = registro.get(clave)
+        if causa is None:
+            raise KeyError(f"La causa {rit} no está en el registro")
+        seguimiento = causa.get("audiencia_seguimiento") or {}
+        fecha_resuelta = fecha or seguimiento.get("fecha") or causa.get("fecha_audiencia")
+        if not fecha_resuelta:
+            raise ValueError(f"La causa {rit} no tiene una audiencia registrada; indicá la fecha")
+        _parsear_fecha(fecha_resuelta)
+        if nueva_fecha:
+            _parsear_fecha(nueva_fecha)
+        entrada = {
+            "fecha": str(fecha_resuelta),
+            "tipo": seguimiento.get("tipo"),
+            "resultado": resultado,
+            "nueva_fecha": nueva_fecha,
+            "nota": nota,
+            "respondido_en": datetime.now().isoformat(),
+        }
+        causa["audiencia_resultados"] = list(causa.get("audiencia_resultados") or []) + [entrada]
+        if resultado == "acuerdo":
+            causa["estado_acuerdo"] = "pendiente_pago"
+        if resultado == "reprogramada" and nueva_fecha:
+            causa["fecha_audiencia"] = nueva_fecha
+            causa["audiencia_seguimiento"] = {"fecha": nueva_fecha, "tipo": seguimiento.get("tipo")}
+        causa["ultima_actualizacion"] = datetime.now().isoformat()
+        registro[clave] = causa
+        _guardar(ruta, registro)
+    return entrada
+
+
+def audiencias_sin_resultado(hoy=None, ruta: Path = RUTA_REGISTRO_CAUSAS) -> list:
+    """Causas vigentes con audiencia de Juicio/Única ya vencida (fecha anterior
+    a `hoy`) y sin respuesta registrada para esa fecha. Cada elemento:
+    {"rit", "fecha", "tipo", "empresa", "demandante", "dias"}."""
+    hoy = date.today() if hoy is None else _parsear_fecha(hoy)
+    pendientes = []
+    for causa in cargar_registro_causas(ruta).values():
+        if not causa_vigente(causa) or causa.get("estado_acuerdo"):
+            continue
+        seg = causa.get("audiencia_seguimiento") or {}
+        fecha, tipo = seg.get("fecha"), seg.get("tipo")
+        if not fecha or tipo not in ("Juicio", "Única"):
+            continue
+        if _parsear_fecha(fecha) >= hoy:
+            continue
+        if any(r.get("fecha") == fecha for r in causa.get("audiencia_resultados") or []):
+            continue
+        pendientes.append({
+            "rit": causa.get("rit", ""), "fecha": fecha, "tipo": tipo,
+            "empresa": causa.get("empresa", ""), "demandante": causa.get("demandante", ""),
+            "dias": (hoy - _parsear_fecha(fecha)).days,
+        })
+    pendientes.sort(key=lambda a: (-a["dias"], a["rit"]))
+    return pendientes
+
+
 # ── Registro de CECO (locales) ────────────────────────────────────────────
 def cargar_registro_ceco(ruta: Path = RUTA_REGISTRO_CECO) -> dict:
     return _cargar(ruta)

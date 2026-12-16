@@ -31,7 +31,7 @@ class TestParser:
             "registrar-pedido", "pedidos-abiertos", "pedidos-desde-etiqueta",
             "cerrar-pedido", "migrar-pedidos-bootstrap",
             "panel-html", "enviar-panel", "diagnostico-personal",
-            "contexto-corrida",
+            "contexto-corrida", "responder-audiencia", "audiencias-pendientes",
         }
         assert esperados.issubset(set(accion_sub.choices.keys()))
 

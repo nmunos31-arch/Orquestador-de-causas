@@ -200,6 +200,7 @@ _FASE_ETIQUETAS = {
     "goteo": "Recopilador de documentos",
     "agenda": "Minutas de prueba y ofrecimientos de acuerdos",
     "seguimiento": "Insistencias por documentos y acuerdos sin respuesta",
+    "post_audiencia": "Resultado de audiencias de juicio/única ya realizadas",
 }
 
 

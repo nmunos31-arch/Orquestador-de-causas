@@ -505,6 +505,29 @@ def cmd_cerrar_pedido(args) -> int:
     return 0
 
 
+def cmd_responder_audiencia(args) -> int:
+    """Fase 'post_audiencia': Nico informa qué pasó en una audiencia vencida."""
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "responder-audiencia", "rit": args.rit, "resultado": args.resultado})
+        return 0
+    entrada = registro_mod.registrar_resultado_audiencia(
+        args.rit, args.resultado, fecha=args.fecha, nueva_fecha=args.nueva_fecha, nota=args.nota
+    )
+    bitacora_mod.registrar(
+        f"Resultado de audiencia del {entrada['fecha']}: {args.resultado}"
+        + (f" (nueva fecha {args.nueva_fecha})" if args.nueva_fecha else "")
+        + (f" — {args.nota}" if args.nota else ""),
+        rit=args.rit,
+    )
+    _imprimir_json(entrada)
+    return 0
+
+
+def cmd_audiencias_pendientes(args) -> int:
+    _imprimir_json({"pendientes": registro_mod.audiencias_sin_resultado()})
+    return 0
+
+
 def cmd_migrar_pedidos_bootstrap(args) -> int:
     """Siembra registro_pedidos.json una sola vez con el backlog que ya
     existia antes de que este registro existiera (ver diseno, Etapa 1.3).
@@ -1085,6 +1108,20 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--thread-id", required=True)
     p.add_argument("--estado", required=True, choices=["completo", "gestion_manual"])
     p.set_defaults(func=cmd_cerrar_pedido)
+
+    p = sub.add_parser(
+        "responder-audiencia",
+        help="Fase 'post_audiencia': informa qué pasó en una audiencia de juicio/única ya vencida",
+    )
+    p.add_argument("--rit", required=True)
+    p.add_argument("--resultado", required=True, choices=sorted(registro_mod.RESULTADOS_AUDIENCIA))
+    p.add_argument("--fecha", help="Fecha AAAA-MM-DD de la audiencia (por defecto, la que se está preguntando)")
+    p.add_argument("--nueva-fecha", help="AAAA-MM-DD de la nueva audiencia (para 'reprogramada')")
+    p.add_argument("--nota", default="")
+    p.set_defaults(func=cmd_responder_audiencia)
+
+    p = sub.add_parser("audiencias-pendientes", help="Fase 'post_audiencia': lista audiencias vencidas sin resultado informado")
+    p.set_defaults(func=cmd_audiencias_pendientes)
 
     p = sub.add_parser(
         "migrar-pedidos-bootstrap",

@@ -51,6 +51,7 @@ from gestion_causas import uso_tokens
 from gestion_causas.fases import agenda as fases_agenda
 from gestion_causas.fases import calendario as fases_calendario
 from gestion_causas.fases import goteo as fases_goteo
+from gestion_causas.fases import post_audiencia as fases_post_audiencia
 from gestion_causas.fases import seguimiento as fases_seguimiento
 from gestion_causas.fases import smu as fases_smu
 
@@ -62,7 +63,7 @@ FASES_SOLO_CORRIDA_MANANA = {"seguimiento", "calendario"}
 # contrato que ya documentaban subagentes/*.md ("Resumen final"), sin
 # relación con el orden de despacho de `correr()` (que corre smu antes que
 # goteo/agenda/seguimiento por las razones de paralelismo del docstring).
-ORDEN_PANEL = ("calendario", "smu", "goteo", "agenda", "seguimiento")
+ORDEN_PANEL = ("calendario", "smu", "goteo", "agenda", "seguimiento", "post_audiencia")
 
 
 def correr(
@@ -88,6 +89,7 @@ def correr(
         ("agenda", fases_agenda.correr, {}),
         ("seguimiento", fases_seguimiento.correr, {}),
         ("calendario", fases_calendario.correr, {}),
+        ("post_audiencia", fases_post_audiencia.correr, {}),
     ):
         if nombre in FASES_SOLO_CORRIDA_MANANA and not es_corrida_manana:
             continue
