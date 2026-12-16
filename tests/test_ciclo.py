@@ -109,9 +109,13 @@ class TestResumenComoLista:
             "agenda": {"fase": "agenda"},
             "seguimiento": {"fase": "seguimiento"},
             "calendario": {"fase": "calendario"},
+            "post_audiencia": {"fase": "post_audiencia"},
+            "incidentes": {"fase": "incidentes"},
         }
         lista = ciclo._resumen_como_lista(fases, es_corrida_manana=True)
-        assert [f["fase"] for f in lista] == ["calendario", "smu", "goteo", "agenda", "seguimiento"]
+        assert [f["fase"] for f in lista] == [
+            "calendario", "smu", "goteo", "agenda", "seguimiento", "post_audiencia", "incidentes",
+        ]
 
     def test_completa_seguimiento_y_calendario_como_no_aplica_fuera_de_la_manana(self):
         fases = {"smu": {"fase": "smu"}, "goteo": {"fase": "goteo"}, "agenda": {"fase": "agenda"}}

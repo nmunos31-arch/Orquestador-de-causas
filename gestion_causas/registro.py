@@ -25,6 +25,7 @@ RUTA_REGISTRO_CAUSAS = Path(__file__).parent / "registro_causas.json"
 RUTA_REGISTRO_CECO = Path(__file__).parent / "registro_ceco.json"
 RUTA_REGISTRO_SEGUIMIENTO = Path(__file__).parent / "registro_seguimiento.json"
 RUTA_REGISTRO_PEDIDOS = Path(__file__).parent / "registro_pedidos.json"
+RUTA_REGISTRO_INCIDENTES = Path(__file__).parent / "registro_incidentes.json"
 
 
 def normalizar_rit(valor) -> str:

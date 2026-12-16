@@ -46,6 +46,28 @@ python -m gestion_causas.cli responder-audiencia --rit O-1-2026 --resultado <opc
 La fase guarda fecha y tipo de las audiencias futuras (`audiencia_seguimiento`),
 así que solo pregunta por audiencias vistas en el calendario desde su primera corrida.
 
+## Trabajador `incidentes` (los errores van a una sesión de Claude)
+
+Al final de cada ciclo reúne los problemas técnicos (fases con error, excepciones en
+acciones, fallos de los mapas de la corrida, tokens caídos), los deduplica en
+`registro_incidentes.json` y los muestra en el panel. Si el problema desaparece en una
+corrida posterior, se cierra solo.
+
+- **Credenciales** (tokens vencidos): no se envían a Claude; salen como acción de urgencia alta.
+- **Errores de código**: se mandan **todos juntos en una sola sesión** de `claude -p`, que
+  trabaja en un `git worktree` nuevo y una rama `claude/incidente-*` (el código que usa la
+  tarea programada no se toca). Escribe un test por incidente, arregla, commitea en esa
+  rama y **no hace push, merge ni toca registros, tokens ni correos**. Máx. 2 envíos por
+  incidente, con 24 h entre envíos.
+- **Es opt-in** (modifica código y gasta tokens): activa el envío automático con
+  `export GESTION_CAUSAS_AUTOREPARAR=1`, o dispáralo a mano:
+
+```bash
+python -m gestion_causas.cli incidentes            # lista los abiertos (--todos incluye resueltos)
+python -m gestion_causas.cli incidentes-enviar     # manda los pendientes a Claude ahora (--forzar ignora límites)
+python -m gestion_causas.cli resolver-incidente --id <id> --nota "..."
+```
+
 ## Setup
 
 ```bash

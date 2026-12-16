@@ -51,6 +51,7 @@ from gestion_causas import uso_tokens
 from gestion_causas.fases import agenda as fases_agenda
 from gestion_causas.fases import calendario as fases_calendario
 from gestion_causas.fases import goteo as fases_goteo
+from gestion_causas.fases import incidentes as fases_incidentes
 from gestion_causas.fases import post_audiencia as fases_post_audiencia
 from gestion_causas.fases import seguimiento as fases_seguimiento
 from gestion_causas.fases import smu as fases_smu
@@ -63,7 +64,7 @@ FASES_SOLO_CORRIDA_MANANA = {"seguimiento", "calendario"}
 # contrato que ya documentaban subagentes/*.md ("Resumen final"), sin
 # relación con el orden de despacho de `correr()` (que corre smu antes que
 # goteo/agenda/seguimiento por las razones de paralelismo del docstring).
-ORDEN_PANEL = ("calendario", "smu", "goteo", "agenda", "seguimiento", "post_audiencia")
+ORDEN_PANEL = ("calendario", "smu", "goteo", "agenda", "seguimiento", "post_audiencia", "incidentes")
 
 
 def correr(
@@ -107,6 +108,15 @@ def correr(
         despues_gmail = gmail_client.contador_llamadas()
         llamadas_gmail[nombre] = {k: despues_gmail[k] - antes_gmail[k] for k in despues_gmail}
 
+    # Último trabajador: reúne los errores técnicos de esta corrida (y de las
+    # anteriores, deduplicados) y, si está activado, los manda a Claude.
+    try:
+        fases["incidentes"] = fases_incidentes.correr(fases, contexto_corrida)
+    except Exception as e:
+        mensaje = f"{type(e).__name__}: {e}"
+        bitacora_mod.registrar(f"Trabajador 'incidentes' falló: {mensaje}")
+        fases["incidentes"] = {"fase": "incidentes", "error": mensaje}
+
     return {
         "fecha_hoy": contexto_corrida.get("fecha_hoy"),
         "corrida": contexto_corrida.get("corrida"),
@@ -128,7 +138,7 @@ def _resumen_como_lista(fases: dict, es_corrida_manana: bool) -> list[dict]:
     for nombre in ORDEN_PANEL:
         if nombre in fases:
             lista.append(fases[nombre])
-        else:
+        elif nombre in FASES_SOLO_CORRIDA_MANANA:
             lista.append({
                 "fase": nombre,
                 "resultado": "No aplica: solo corre en la corrida de la mañana.",

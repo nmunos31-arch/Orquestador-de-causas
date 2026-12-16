@@ -523,6 +523,29 @@ def cmd_responder_audiencia(args) -> int:
     return 0
 
 
+def cmd_incidentes(args) -> int:
+    from gestion_causas.fases import incidentes as incidentes_mod
+    registro = incidentes_mod.cargar_incidentes()
+    _imprimir_json({"incidentes": [i for i in registro.values() if args.todos or i["estado"] != "resuelto"]})
+    return 0
+
+
+def cmd_incidentes_enviar(args) -> int:
+    """Manda a Claude (una sesión, rama claude/incidente-* en un worktree) los incidentes pendientes."""
+    from gestion_causas.fases import incidentes as incidentes_mod
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "incidentes-enviar"})
+        return 0
+    _imprimir_json(incidentes_mod.enviar_pendientes(forzar=args.forzar))
+    return 0
+
+
+def cmd_resolver_incidente(args) -> int:
+    from gestion_causas.fases import incidentes as incidentes_mod
+    _imprimir_json(incidentes_mod.resolver_incidente(args.id, nota=args.nota))
+    return 0
+
+
 def cmd_audiencias_pendientes(args) -> int:
     _imprimir_json({"pendientes": registro_mod.audiencias_sin_resultado()})
     return 0
@@ -1119,6 +1142,19 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--nueva-fecha", help="AAAA-MM-DD de la nueva audiencia (para 'reprogramada')")
     p.add_argument("--nota", default="")
     p.set_defaults(func=cmd_responder_audiencia)
+
+    p = sub.add_parser("incidentes", help="Trabajador 'incidentes': lista los incidentes técnicos abiertos")
+    p.add_argument("--todos", action="store_true", help="Incluye los resueltos")
+    p.set_defaults(func=cmd_incidentes)
+
+    p = sub.add_parser("incidentes-enviar", help="Manda a una sesión de Claude los incidentes de código pendientes (rama claude/incidente-* en un worktree)")
+    p.add_argument("--forzar", action="store_true", help="Ignora el máximo de intentos y el enfriamiento")
+    p.set_defaults(func=cmd_incidentes_enviar)
+
+    p = sub.add_parser("resolver-incidente", help="Marca un incidente como resuelto a mano")
+    p.add_argument("--id", required=True)
+    p.add_argument("--nota", default="")
+    p.set_defaults(func=cmd_resolver_incidente)
 
     p = sub.add_parser("audiencias-pendientes", help="Fase 'post_audiencia': lista audiencias vencidas sin resultado informado")
     p.set_defaults(func=cmd_audiencias_pendientes)
