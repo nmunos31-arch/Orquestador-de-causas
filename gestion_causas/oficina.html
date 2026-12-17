@@ -262,7 +262,7 @@ function infoEstado(p) {            // texto y color del chip de estado de un pe
   return { t: "SIN DATOS", c: "gris", col: GRIS };
 }
 function personajesConDecisiones() {
-  const total = estado.decisiones.length;
+  const total = estado.decisiones.filter(d => d.accionable).length;
   const dec = { clave: "decisiones", nombre: "Tus decisiones", rol: total ? `${total} pendiente${total === 1 ? "" : "s"}` : "Nada pendiente",
                 estado: total ? "ok" : "ok", pendientes: total };
   return [...estado.personajes, dec];
@@ -398,7 +398,7 @@ function renderPanel() {
       el("div", { class: "det", text: it.detalle || "" })));
   });
   (r.notas || []).forEach(n => panel.append(el("div", { class: "nota", text: "• " + n })));
-  const mias = estado.decisiones.filter(d => d.origen === p.clave);
+  const mias = estado.decisiones.filter(d => d.origen === p.clave && d.accionable);
   if (mias.length) panel.append(el("div", { class: "solo-info", text: `${mias.length} decisión(es) tuya(s) de este personaje en «Tus decisiones».` }));
 }
 

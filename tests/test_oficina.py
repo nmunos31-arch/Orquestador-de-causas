@@ -53,6 +53,13 @@ class TestEstadoOficina:
         assert e["decisiones"][-1]["accionable"] is False  # la acción informativa de goteo
         assert sum(d["rit"] == "O-1-2026" and d["accionable"] for d in e["decisiones"]) == 1  # sin duplicar
 
+    def test_al_resolver_sus_decisiones_el_trabajador_deja_de_esperar(self, rutas):
+        oficina.confirmar_cierre("O-1-2026", ruta_causas=rutas["ruta_causas"])
+        e = oficina.estado_oficina(HOY, **rutas)
+        goteo = next(p for p in e["personajes"] if p["clave"] == "goteo")
+        assert goteo["pendientes"] == 0  # queda el aviso informativo, que no se puede resolver
+        assert any(d["origen"] == "goteo" and not d["accionable"] for d in e["decisiones"])
+
     def test_pedido_en_gestion_manual_indica_cual_es(self, rutas):
         registro_mod.registrar_pedido("hilo-1", {
             "rit": "o-2-2026", "destinatario": "roman@x.cl", "items_pedidos": ["EERR"],

@@ -245,7 +245,9 @@ def estado_oficina(
             **p,
             "estado": _estado_personaje(reporte),
             "reporte": reporte,
-            "pendientes": sum(1 for d in decisiones if d.get("origen") == p["clave"]),
+            # Solo las accionables: las informativas salen de la foto de la
+            # última corrida y no hay cómo resolverlas desde la oficina.
+            "pendientes": sum(1 for d in accionables if d.get("origen") == p["clave"]),
         })
 
     caratulas = {registro_mod.normalizar_rit(c["rit"]): c["caratula"] for c in causas if c.get("rit")}
