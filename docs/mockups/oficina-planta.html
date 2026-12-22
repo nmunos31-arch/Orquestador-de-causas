@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Oficina con boxes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Consolas,"Courier New",monospace;background:#151520;color:#eee}
+header{padding:10px 14px;font-size:14px}
+header span{color:#999;margin-left:10px;font-size:12px}
+main{display:flex;gap:14px;padding:0 14px 14px;align-items:flex-start}
+#esc{flex:1;min-width:0}
+svg{display:block;width:100%;height:auto;shape-rendering:crispEdges;border:4px solid #000}
+svg text{font-family:Consolas,"Courier New",monospace;font-weight:700}
+aside{width:280px;background:#fff;color:#1e2340;border:4px solid #000;box-shadow:inset 0 0 0 3px #4f6bed;padding:16px;font-size:14px}
+aside h2{margin:0;font-size:19px}
+aside small{color:#6b7394;display:block;margin-bottom:10px}
+aside button{font:inherit;padding:6px 12px;border:0;background:#16a34a;color:#fff}
+.ag{cursor:pointer;outline:none}
+.ag:hover .placa,.ag:focus-visible .placa{fill:#fff3b0}
+.salta{animation:s 1s steps(2) infinite}
+@keyframes s{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.salta{animation:none}}
+@media(max-width:850px){main{flex-direction:column}#esc,aside{width:100%}}
+</style>
+</head>
+<body>
+<header>Oficina · Gestión de causas<span>Maqueta con datos ficticios · haz clic en un box</span></header>
+<main>
+  <div id="esc"><svg id="svg" viewBox="0 0 900 600"></svg></div>
+  <aside id="ficha"></aside>
+</main>
+<script>
+// clave, nombre, rol, camisa, pelo, piel, estado, dice, reporte
+const AG=[
+ ["vig","Vigía","Calendario","#2563eb","#3b2f2f","#f2c9a0","ok","","Revisó el calendario: 7 audiencias en los próximos 10 días hábiles."],
+ ["rec","Recepción","Correos SMU","#16a34a","#a0522d","#e8b98d","ok","","Registró 2 demandas nuevas: O-501-2026 y M-502-2026."],
+ ["arc","Archivista","Documentos","#9333ea","#111827","#c68642","ok","","Guardó 9 documentos en sus carpetas."],
+ ["red","Redactora","Minutas","#db2777","#f59e0b","#f2c9a0","ver","Falta enviar","La minuta de O-404-2026 está lista y no se ha enviado."],
+ ["ins","Insistidor","Seguimiento","#ea580c","#6b7280","#e8b98d","ver","No responden","T-303-2026: documentos sin respuesta hace 5 días hábiles."],
+ ["rel","Relator","Post audiencia","#7c3aed","#4b3621","#e8b98d","ver","¿Qué pasó?","La preparatoria de O-101-2026 del 18-12 ya pasó."],
+ ["mec","Mecánico","Incidentes","#dc2626","#374151","#c68642","err","¡Se trabó!","1 incidente: no se pudo leer un adjunto."],
+ ["tu","Tú","Tus decisiones","#0f766e","#1f2937","#f2c9a0","ver","4 pendientes","Cierre de M-202, audiencia de O-101, insistencia de T-303 y borrador de O-404."]
+];
+const COL={ok:"#22c55e",ver:"#f59e0b",err:"#e5484d"};
+let sel="tu";
+const r=(x,y,w,h,f,e="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`;
+const t=(x,y,s,txt,f)=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle">${txt}</text>`;
+const SPR=["....HHHH....","...HHHHHH...","..HHHHHHHH..","..HSSSSSSH..","..SSKSSKSS..","..SSSSSSSS..","...SSSSSS...","..CCCCCCCC..",".CCCCCCCCCC.","CCCCCCCCCCCC","CCCCCCCCCCCC","SSCCCCCCCCSS"];
+function sprite(a,x,y,p){
+  const pal={H:a[4],S:a[5],C:a[3],K:"#111"};
+  let o="";
+  SPR.forEach((f,j)=>[...f].forEach((ch,i)=>{if(pal[ch])o+=r(x+i*p,y+j*p,p+.5,p+.5,pal[ch])}));
+  return o;
+}
+// objetos propios de cada oficio; (x,y) = esquina del box. Muro: y..y+92, cubierta: y+128
+const COSAS={
+  vig:(x,y)=>r(x+18,y+36,44,40,"#fff")+r(x+18,y+36,44,10,"#e5484d")+[0,1,2,3].map(i=>[0,1,2].map(j=>r(x+23+i*9,y+51+j*8,5,4,(i===2&&j===1)?"#2563eb":"#9ca3af")).join("")).join(""),
+  rec:(x,y)=>r(x+16,y+116,42,6,"#475569")+r(x+20,y+108,34,8,"#fff")+r(x+16,y+104,42,4,"#475569")+r(x+22,y+101,30,3,"#fde68a")+r(x+150,y+44,34,24,"#fff")+r(x+153,y+47,28,3,"#94a3b8")+r(x+163,y+55,8,8,"#e5484d"),
+  arc:(x,y)=>["#fbbf24","#60a5fa","#f87171","#34d399","#fbbf24"].map((c,i)=>r(x+18+(i%2)*4,y+116-i*7,38,6,c)).join("")+r(x+140,y+56,52,4,"#5b3b24")+[0,1,2,3,4].map(i=>r(x+143+i*10,y+36,8,20,["#9333ea","#2563eb","#16a34a","#ea580c","#dc2626"][i])).join(""),
+  red:(x,y)=>r(x+20,y+108,30,14,"#fff")+r(x+24,y+111,22,2,"#64748b")+r(x+24,y+115,18,2,"#64748b")+r(x+56,y+110,12,13,"#fff")+r(x+68,y+113,4,6,"#fff")+r(x+59,y+102,3,6,"#cbd5e1")+r(x+22,y+40,26,26,"#fde68a")+r(x+54,y+46,26,26,"#fbcfe8"),
+  ins:(x,y)=>r(x+22,y+110,34,13,"#111827")+r(x+22,y+102,34,6,"#1f2937")+r(x+26,y+113,5,4,"#94a3b8")+r(x+36,y+113,5,4,"#94a3b8")+r(x+154,y+38,32,32,"#111827")+r(x+158,y+42,24,24,"#fff")+r(x+169,y+46,3,10,"#111")+r(x+169,y+54,9,3,"#111"),
+  rel:(x,y)=>r(x+30,y+96,12,18,"#111827")+r(x+34,y+114,4,8,"#64748b")+r(x+26,y+121,20,4,"#64748b")+r(x+148,y+36,42,34,"#8a5a37")+r(x+152,y+40,34,26,"#fdf6e3")+r(x+158,y+46,22,3,"#64748b")+r(x+158,y+53,22,3,"#64748b")+r(x+168,y+59,8,5,"#e5484d"),
+  mec:(x,y)=>r(x+18,y+108,40,17,"#dc2626")+r(x+28,y+101,20,4,"#374151")+r(x+28,y+105,4,3,"#374151")+r(x+44,y+105,4,3,"#374151")+r(x+34,y+113,8,4,"#fde68a")+r(x+148,y+38,44,36,"#b08968")+r(x+155,y+44,4,24,"#475569")+r(x+151,y+44,12,6,"#475569")+r(x+170,y+44,5,24,"#f59e0b")+r(x+168,y+62,9,8,"#475569"),
+  tu:(x,y)=>r(x+24,y+92,28,12,"#fbbf24")+r(x+36,y+104,4,18,"#475569")+r(x+28,y+121,20,4,"#475569")+r(x+148,y+38,44,34,"#fbbf24")+r(x+152,y+42,36,26,"#fff")+r(x+164,y+47,12,12,"#fbbf24")+r(x+167,y+59,6,6,"#e5484d")
+};
+function box(a,x,y){
+  const W=210, yo=a[0]==="tu", on=sel===a[0];
+  let s=r(x,y+92,W,118,on?"#7d86b8":(yo?"#3f6f6a":"#565d7e"));            // alfombra
+  for(let j=0;j<7;j++) for(let i=0;i<13;i++) if((i+j)%2) s+=r(x+i*16+6,y+96+j*16,4,4,"#ffffff",'opacity=".08"');
+  s+=r(x,y,W,92,"#9aa8bd")+r(x,y,W,7,"#d5dde8")+r(x,y+86,W,6,"#6b778c");   // muro del fondo
+  for(let i=14;i<W;i+=14) s+=r(x+i,y+9,2,75,"#8d9bb1");                     // textura de panel
+  s+=r(x+68,y+10,74,19,"#c9a227",'class="placa"')+t(x+105,y+24,12,a[1],"#2b2108");
+  s+=COSAS[a[0]](x,y).replace(/^/,"");
+  s+=r(x+82,y+68,46,54,"#23263a")+r(x+88,y+62,34,8,"#23263a");              // silla
+  s+=`<g class="${a[6]==="ver"?"salta":""}">${sprite(a,x+75,y+66,5)}${a[6]==="ver"?r(x+137,y+78,10,34,a[3])+r(x+137,y+68,10,10,a[5]):""}</g>`;
+  s+=r(x+10,y+123,W-20,16,"#c89364")+r(x+10,y+139,W-20,22,"#8a5a37")+r(x+20,y+161,10,18,"#5b3b24")+r(x+W-30,y+161,10,18,"#5b3b24"); // escritorio
+  s+=r(x+78,y+127,54,9,"#2d3142")+r(x+138,y+128,9,8,"#2d3142");             // teclado y mouse
+  s+=r(x+152,y+90,44,31,"#111827")+r(x+156,y+94,36,23,COL[a[6]])+r(x+170,y+121,8,6,"#111827")+r(x+162,y+126,24,4,"#111827"); // monitor
+  s+=r(x+160,y+99,24,3,"#fff",'opacity=".6"')+r(x+160,y+106,16,3,"#fff",'opacity=".6"');
+  s+=COSAS[a[0]](x,y).match(/<rect[^>]*y="(\d+(\.\d+)?)"[^>]*>/g).filter(m=>+m.match(/ y="([\d.]+)"/)[1]>=y+92).join(""); // lo de la mesa va delante
+  if(a[7]){const w=a[7].length*7+16,cx=x+105;
+    s+=r(cx-w/2-2,y+36,w+4,22,"#111")+r(cx-w/2,y+38,w,18,a[6]==="err"?"#ffd5d5":"#fff")+t(cx,y+51,12,a[7],"#111")+r(cx-4,y+58,8,5,"#111");}
+  return `<g class="ag" data-k="${a[0]}" tabindex="0" role="button" aria-label="${a[1]}, ${a[2]}">${s}</g>`;
+}
+// mamparas: se dibujan encima y las comparten los vecinos
+function mamparas(y){
+  let s="";
+  for(let i=0;i<=4;i++){const x=30+i*210-7; s+=r(x,y-6,14,214,"#6b778c")+r(x,y-6,14,8,"#d5dde8")+r(x+2,y+2,4,206,"#9aa8bd");}
+  for(let i=0;i<4;i++){const x=30+i*210;
+    for(const [bx,bw] of [[x+7,45],[x+158,45]]) s+=r(bx,y+184,bw,8,"#d5dde8")+r(bx,y+192,bw,18,"#8d9bb1");}
+  return s;
+}
+function planta(x,y){return r(x,y+22,24,22,"#a0522d")+r(x-3,y+18,30,6,"#c46a3c")+r(x+2,y,20,18,"#2f855a")+r(x-6,y+6,12,10,"#38a169")+r(x+18,y+4,12,12,"#38a169")}
+function escena(){
+  let o=r(0,0,900,600,"#b9a27f");
+  for(let y=0;y<600;y+=24) for(let x=(y%48?-48:0);x<900;x+=96) o+=r(x,y,94,22,"#c4ae8a");
+  o+=r(0,0,900,30,"#3b4266");
+  for(const x of [90,300,510,720]) o+=r(x,4,90,22,"#8fc7ff")+r(x+43,4,4,22,"#3b4266");
+  AG.forEach((a,i)=>o+=box(a,30+(i%4)*210,i<4?46:374));
+  o+=mamparas(46)+mamparas(374);
+  // pasillo: archivo de causas, plantas y agua
+  for(let i=0;i<5;i++){const x=330+i*48;
+    o+=r(x,268,46,72,"#64748b")+r(x+4,272,38,19,"#94a3b8")+r(x+4,295,38,19,"#94a3b8")+r(x+4,318,38,18,"#94a3b8")+[279,302,325].map(y=>r(x+16,y,14,4,"#1f2937")).join("");}
+  o+=r(360,336,180,20,"#c9a227")+t(450,350,13,"ARCHIVO · 27 causas","#2b2108");
+  o+=planta(52,282)+planta(822,282)+planta(280,292)+planta(596,292);
+  o+=r(150,270,30,30,"#7dd3fc")+r(146,300,38,44,"#e2e8f0")+r(154,310,8,8,"#2563eb")+r(168,310,8,8,"#dc2626");
+  o+=r(700,296,70,44,"#475569")+r(706,284,58,14,"#e2e8f0")+r(712,306,46,8,"#111827");
+  return o;
+}
+function pintar(){
+  const svg=document.getElementById("svg");
+  svg.innerHTML=escena();
+  svg.querySelectorAll(".ag").forEach(e=>{
+    e.onclick=()=>{sel=e.dataset.k;pintar()};
+    e.onkeydown=v=>{if(v.key==="Enter")e.onclick()};
+  });
+  const a=AG.find(x=>x[0]===sel);
+  document.getElementById("ficha").innerHTML=`<h2>${a[1]}</h2><small>${a[2]}</small><p><b style="color:${COL[a[6]]}">■</b> ${a[7]||"Al día"}</p><p>${a[8]}</p>`+(sel==="tu"?"<button>Responder</button>":"");
+}
+pintar();
+</script>
+</body>
+</html>

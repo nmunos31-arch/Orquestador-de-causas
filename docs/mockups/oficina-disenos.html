@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquetas de la oficina · 3 propuestas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Consolas,"Courier New",monospace;background:#111;color:#eee}
+nav{display:flex;gap:8px;align-items:center;padding:8px 14px;font-size:13px;flex-wrap:wrap}
+nav button{font:inherit;border:1px solid #555;background:none;color:#eee;border-radius:0;padding:5px 14px;cursor:pointer}
+nav button.act{background:#fff;color:#111}
+nav span{margin-left:auto;color:#aaa}
+main{display:flex;gap:14px;padding:0 14px 14px;align-items:flex-start}
+#esc{flex:1;min-width:0}
+svg{display:block;width:100%;height:auto;shape-rendering:crispEdges;border:4px solid #000}
+svg text{font-family:Consolas,"Courier New",monospace}
+aside{width:290px;background:#fff;color:#1e2340;border:4px solid #000;box-shadow:inset 0 0 0 3px #4f6bed;padding:16px;font-size:14px}
+aside h2{margin:0;font-size:19px}
+aside small{color:#6b7394;display:block;margin-bottom:10px}
+aside p{margin:8px 0}
+aside button{font:inherit;font-size:13px;margin:6px 6px 0 0;padding:6px 12px;border-radius:0;border:0;background:#16a34a;color:#fff}
+.ag{cursor:pointer}
+.ag:hover{filter:brightness(1.12)}
+.salta{animation:s 1s steps(2) infinite}
+@keyframes s{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.salta{animation:none}}
+@media(max-width:850px){main{flex-direction:column}#esc,aside{width:100%}}
+</style>
+</head>
+<body>
+<nav>
+  <button data-d="a">A · Planta</button>
+  <button data-d="b">B · Edificio</button>
+  <button data-d="c">C · Reunión</button>
+  <span>Datos ficticios · haz clic en un agente</span>
+</nav>
+<main>
+  <div id="esc"><svg id="svg" viewBox="0 0 900 600"></svg></div>
+  <aside id="ficha"></aside>
+</main>
+<script>
+// clave, nombre, rol, color camisa, pelo, piel, estado, dice, reporte
+const AG=[
+ ["vig","Vigía","Calendario","#2563eb","#3b2f2f","#f2c9a0","ok","7 audiencias a la vista","Revisó el calendario: 7 audiencias en los próximos 10 días hábiles."],
+ ["rec","Recepción","Correos SMU","#16a34a","#a0522d","#e8b98d","ok","2 demandas nuevas","Registró 2 demandas nuevas: O-501-2026 y M-502-2026."],
+ ["arc","Archivista","Documentos","#9333ea","#111827","#c68642","ok","Todo archivado","Guardó 9 documentos en sus carpetas."],
+ ["red","Redactora","Minutas","#db2777","#f59e0b","#f2c9a0","ver","1 borrador sin enviar","La minuta de O-404-2026 está lista y no se ha enviado."],
+ ["ins","Insistidor","Seguimiento","#ea580c","#6b7280","#e8b98d","ver","T-303 no responde","T-303-2026: documentos sin respuesta hace 5 días hábiles."],
+ ["rel","Relator","Post audiencia","#7c3aed","#4b3621","#e8b98d","ver","¿Qué pasó con O-101?","La preparatoria de O-101-2026 del 18-12 ya pasó."],
+ ["mec","Mecánico","Incidentes","#dc2626","#374151","#c68642","err","Algo se trabó","1 incidente: no se pudo leer un adjunto."]
+];
+const YO=["tu","Tú","Tus decisiones","#0f766e","#1f2937","#f2c9a0","ver","4 pendientes","Cierre de M-202, audiencia de O-101, insistencia de T-303 y borrador de O-404."];
+const COL={ok:"#22c55e",ver:"#f59e0b",err:"#e5484d"};
+let diseno="a",sel="tu";
+const svg=document.getElementById("svg");
+const r=(x,y,w,h,f,extra="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${extra}/>`;
+const c=(x,y,rad,f,extra="")=>`<path d="M${x-rad/2} ${y-rad}h${rad}v${rad/2}h${rad/2}v${rad}h${-rad/2}v${rad/2}h${-rad}v${-rad/2}h${-rad/2}v${-rad}h${rad/2}z" fill="${f}" ${extra}/>`;
+const t=(x,y,s,txt,f,extra="")=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" ${extra}>${txt}</text>`;
+const B='font-weight="700"';
+const g=(a,body)=>`<g class="ag" data-k="${a[0]}" tabindex="0" role="button" aria-label="${a[1]}: ${a[7]}">${body}</g>`;
+
+// ---- A: planta vista desde arriba, pixel art ----
+const SPR=["....HHHH....","...HHHHHH...","..HHHHHHHH..","..HSSSSSSH..","..SSKSSKSS..","..SSSSSSSS..","...SSSSSS...","..CCCCCCCC..",".CCCCCCCCCC.","SCCCCCCCCCCS",".CCCCCCCCCC.","..PPPPPPPP..","..BBB..BBB.."];
+function sprite(a,x,y,p){
+  const pal={H:a[4],S:a[5],C:a[3],P:"#1f2937",B:"#111",K:"#111"};
+  let o="";
+  SPR.forEach((f,j)=>[...f].forEach((ch,i)=>{if(pal[ch])o+=r(x+i*p,y+j*p,p+.5,p+.5,pal[ch])}));
+  return `<g shape-rendering="crispEdges">${o}</g>`;
+}
+function planta(){
+  let o=r(0,0,900,600,"#8b6b4a");
+  for(let y=0;y<600;y+=30) for(let x=(y%60?-60:0);x<900;x+=120) o+=r(x,y,118,28,"#a07c56");
+  const sala=(a,x,y,w,h)=>{
+    let s=r(x,y,w,h,a[0]==="tu"?"#134e4a":"#d8cdb4",`stroke="${sel===a[0]?"#4f6bed":"#3b2f22"}" stroke-width="${sel===a[0]?7:5}"`);
+    s+=r(x,y,w,30,a[3])+t(x+w/2,y+20,14,`${a[1]} · ${a[2]}`,"#fff",B);
+    s+=r(x+w/2-55,y+128,110,30,"#6f4e37")+r(x+w/2+8,y+108,38,26,"#111827")+r(x+w/2+12,y+112,30,18,COL[a[6]]);
+    s+=`<g class="${a[6]==="ver"?"salta":""}">${sprite(a,x+w/2-48,y+66,5)}</g>`;
+    s+=r(x+10,y+h-42,w-20,30,"#fff")+t(x+w/2,y+h-22,13,a[7],"#1e2340");
+    s+=c(x+w-18,y+48,9,COL[a[6]],'stroke="#fff" stroke-width="3"');
+    return g(a,s);
+  };
+  AG.slice(0,4).forEach((a,i)=>o+=sala(a,14+i*221,14,208,230));
+  AG.slice(4).forEach((a,i)=>o+=sala(a,14+i*221,356,208,230));
+  o+=sala(YO,677,356,208,230);
+  o+=r(300,268,300,64,"#fbbf24",'stroke="#3b2f22" stroke-width="4"')+t(450,296,17,"ARCHIVO DE CAUSAS","#3b2a00",B)+t(450,318,13,"27 activas","#3b2a00");
+  [40,210,690,860].forEach(x=>o+=r(x-12,300,24,22,"#7c4a2d")+c(x,292,18,"#2f855a")+c(x-10,300,11,"#38a169"));
+  return o;
+}
+
+// ---- B: edificio en corte ----
+function persona(a,x,y,brazo){
+  const p=6;
+  return sprite(a,x-6*p,y-13*p,p)+(brazo?r(x+5*p,y-9*p,p,3*p,a[3])+r(x+5*p,y-10*p,p,p,a[5]):"");
+}
+function edificio(){
+  let o=r(0,0,900,600,"#1c2a52");
+  for(let i=0;i<40;i++) o+=c((i*137)%900,(i*53)%110,1.4,"#fff");
+  o+=c(820,50,24,"#fde68a")+r(0,570,900,30,"#2f3b32");
+  for(let i=0;i<9;i++) o+=r(70+i*42,100-i*10,760-i*84,10,i%2?"#b4533c":"#9c4632");
+  o+=r(80,110,740,460,"#e9e2d0");
+  const cuarto=(a,x,y,w)=>{
+    const on=a[6]!=="ok";
+    let s=r(x,y,w,146,on?"#fff3c4":"#dbe7f5",`stroke="${sel===a[0]?"#4f6bed":"#5b4636"}" stroke-width="${sel===a[0]?7:4}"`);
+    const chico=w<250, cx=chico?x+w/2:x+w/2+14;
+    if(!chico) s+=r(x+14,y+16,48,38,"#8fb8e8",'stroke="#fff" stroke-width="4"');
+    s+=t(cx,y+22,15,a[1],"#1e2340",B)+t(cx,y+37,11,a[2],"#6b7394");
+    s+=chico?`<g transform="translate(${x+w*.3},${y+146}) scale(.8)">${persona(a,0,0,a[6]==="ver")}</g>`:persona(a,x+w*.3,y+146,a[6]==="ver");
+    s+=r(x+w*.52,y+104,w*.4,9,"#8a5a37")+r(x+w*.55,y+113,7,33,"#8a5a37")+r(x+w*.85,y+113,7,33,"#8a5a37")+r(x+w*.62,y+74,42,28,"#111827")+r(x+w*.62+4,y+78,34,20,COL[a[6]]);
+    const px=chico?x+8:x+w*.46, pw=chico?w-16:w*.51, py=chico?y+44:y+50;
+    s+=r(px,py,pw,20,COL[a[6]])+t(px+pw/2,py+14,11,a[7],a[6]==="err"?"#fff":"#1f2937",B);
+    return g(a,s);
+  };
+  o+=cuarto(YO,80,112,370)+cuarto(AG[5],450,112,370);
+  o+=cuarto(AG[3],80,264,370)+cuarto(AG[4],450,264,370);
+  [AG[0],AG[1],AG[2],AG[6]].forEach((a,i)=>o+=cuarto(a,80+i*185,416,185));
+  o+=t(450,590,13,"Los pisos suben según lo que te toca: arriba lo tuyo, abajo lo automático","#cbd5e1");
+  return o;
+}
+
+// ---- C: mesa de reunión ----
+function busto(a,x,y){
+  return sprite(a,x-36,y-44,6);
+}
+function reunion(){
+  let o=r(0,0,900,600,"#f3ead9")+r(0,420,900,180,"#d9c7a6");
+  o+=r(300,14,300,62,"#fff",'stroke="#8a5a37" stroke-width="5"')+t(450,40,15,"Corrida de la mañana · 22-12","#1e2340",B)+t(450,62,13,"27 causas activas · 4 decisiones","#6b7394");
+  o+=r(210,215,480,30,"#a9744a")+r(170,245,560,160,"#a9744a")+r(210,405,480,24,"#8a5a37")+r(170,405,40,12,"#8a5a37")+r(690,405,40,12,"#8a5a37");
+  o+=r(405,285,90,55,"#fbbf24")+t(450,310,12,"Archivo","#3b2a00",B)+t(450,328,12,"de causas","#3b2a00",B);
+  const P=[[110,345],[165,200],[330,180],[570,180],[735,180],[800,370],[660,465]];
+  const silla=(a,x,y)=>{
+    let s=c(x,y,52,sel===a[0]?"#4f6bed":"none",'opacity=".25"')+`<g class="${a[0]!=="tu"&&a[6]==="ver"?"salta":""}">${busto(a,x,y)}</g>`;
+    s+=r(x-58,y+46,116,34,"#fff",`stroke="${COL[a[6]]}" stroke-width="3"`)+t(x,y+61,13,a[1],"#1e2340",B)+t(x,y+74,10,a[2],"#6b7394");
+    if(a[6]!=="ok"){const w=a[7].length*6.4+22;s+=r(x-w/2,y-86,w,28,"#fff",`stroke="${COL[a[6]]}" stroke-width="2.5"`)+t(x,y-68,12,a[7],"#1e2340")+r(x-6,y-59,12,6,"#fff")+r(x-3,y-53,6,5,"#fff");}
+    return g(a,s);
+  };
+  AG.forEach((a,i)=>o+=silla(a,...P[i]));
+  o+=silla(YO,330,480);
+  o+=t(450,585,13,"Solo habla quien necesita algo de ti","#5b4636");
+  return o;
+}
+
+function ficha(){
+  const a=[...AG,YO].find(x=>x[0]===sel);
+  document.getElementById("ficha").innerHTML=`<h2>${a[1]}</h2><small>${a[2]}</small><p><b style="color:${COL[a[6]]}">●</b> ${a[7]}</p><p>${a[8]}</p>`
+   +(sel==="tu"?"<button>Responder</button>":"");
+}
+function pintar(){
+  svg.innerHTML={a:planta,b:edificio,c:reunion}[diseno]();
+  svg.querySelectorAll(".ag").forEach(e=>{
+    e.onclick=()=>{sel=e.dataset.k;pintar()};
+    e.onkeydown=ev=>{if(ev.key==="Enter")e.onclick()};
+  });
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act",b.dataset.d===diseno));
+  ficha();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{diseno=b.dataset.d;pintar()});
+pintar();
+</script>
+</body>
+</html>
