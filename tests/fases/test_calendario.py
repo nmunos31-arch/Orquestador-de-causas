@@ -14,7 +14,10 @@ def _stub_fases_smu(monkeypatch, *, generar_resumen=None, agregar_causa=None):
     del Excel — para testear ese camino sin esa dependencia externa, se
     registra un módulo falso en sys.modules con los símbolos que
     `_agregar_fila_excel` necesita."""
+    from gestion_causas.fases.smu import _cuantia_sin_texto
+
     modulo_falso = types.ModuleType("gestion_causas.fases.smu")
+    modulo_falso._cuantia_sin_texto = _cuantia_sin_texto
     modulo_falso.RUTA_EXCEL_JUICIOS = "excel-falso.xlsx"
     modulo_falso._generar_resumen_narrativo = generar_resumen or (lambda campos, cuerpo: {"resumen": "texto"})
     modulo_falso.agregar_causa = agregar_causa or (lambda ruta, datos: None)
@@ -239,6 +242,16 @@ class TestProcesarEvento:
         resultado = calendario._procesar_evento("M-1-2026", evento, ruta, [], [])
 
         assert "Excel pendiente" in resultado["detalle"]
+
+
+def test_excel_recibe_la_cuantia_sin_el_texto_que_la_acompana(monkeypatch):
+    """Mismo fallo que el incidente 7314765010, por la ruta de calendario."""
+    llamadas = []
+    _stub_fases_smu(monkeypatch, agregar_causa=lambda ruta, datos: llamadas.append(datos))
+    campos = {"rit": "M-1-2026", "tribunal": "JLT Temuco", "cuantia": "$3.517.513 por recargo legal"}
+
+    assert calendario._agregar_fila_excel("M-1-2026", campos, "", [])
+    assert llamadas[0]["cuantia"] == "$3.517.513"
 
 
 class TestCorrerDePuntaAPunta:

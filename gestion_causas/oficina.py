@@ -128,6 +128,51 @@ def _decisiones_accionables(causas_registro: dict, pedidos_registro: dict, rits_
     return decisiones
 
 
+UMBRAL_DIAS_HABILES_INSISTENCIA_PENDIENTE = 2  # igual que fases.seguimiento
+DIAS_POSPONER_DEFAULT = 2  # días hábiles
+
+
+def _decisiones_insistencia(
+    seguimiento_registro: dict, pedidos_registro: dict, causas_registro: dict, rits_terminados: set, hoy: date
+) -> list:
+    """Borradores de insistencia sin enviar (estado vivo del registro de
+    seguimiento), para marcarlos como ya insistidos o posponerlos."""
+    from . import agenda as dias_mod
+
+    decisiones = []
+    for thread_id, entrada in seguimiento_registro.items():
+        pendiente = entrada.get("borrador_pendiente")
+        if not pendiente or registro_mod.insistencia_pospuesta(entrada, hoy):
+            continue
+        pedido = pedidos_registro.get(thread_id)
+        if pedido is None or pedido.get("estado", "esperando") not in registro_mod.ESTADOS_PEDIDO_ABIERTO:
+            continue
+        rit = entrada.get("rit") or pedido.get("rit") or ""
+        if rit and registro_mod.normalizar_rit(rit) in rits_terminados:
+            continue
+        try:
+            dias = dias_mod.dias_habiles_entre(pendiente["fecha"], hoy.isoformat())
+        except (KeyError, ValueError):
+            continue
+        if dias < UMBRAL_DIAS_HABILES_INSISTENCIA_PENDIENTE:
+            continue
+        causa = causas_registro.get(registro_mod.normalizar_rit(rit)) if rit else None
+        caratula = panel_mod._caratula(
+            (causa or {}).get("demandante") or (causa or {}).get("trabajador_demandado") or "", (causa or {}).get("empresa", "")
+        ) if causa else ""
+        decisiones.append({
+            "tipo": "insistencia",
+            "accionable": True,
+            "origen": "seguimiento",
+            "rit": rit,
+            "thread_id": thread_id,
+            "caratula": caratula,
+            "que": f"Insistencia pendiente de enviar hace {dias} días hábiles",
+            "urgencia": "media",
+        })
+    return decisiones
+
+
 def _audiencias(causas_registro: dict, mapa_audiencias: dict, caratulas: dict) -> list:
     """Audiencias para el calendario. Misma prioridad que `panel._proximo_evento`:
     una causa cerrada o con `etapa_procesal` (ej. recurso de nulidad) no tiene
@@ -157,7 +202,8 @@ def _audiencias(causas_registro: dict, mapa_audiencias: dict, caratulas: dict) -
 def _es_cubierta_por_accionable(accion: dict) -> bool:
     que = _sin_tildes(accion.get("que", ""))
     return any(f in que for f in (
-        "confirmar cierre", "gestion manual", "que paso en la audiencia", "que paso con la causa"
+        "confirmar cierre", "gestion manual", "que paso en la audiencia", "que paso con la causa",
+        "insistencia pendiente de enviar",
     ))
 
 
@@ -194,6 +240,10 @@ def estado_oficina(
     }
     accionables = _decisiones_accionables(
         causas_registro, registro_mod.cargar_registro_pedidos(ruta_pedidos), rits_terminados
+    )
+    accionables += _decisiones_insistencia(
+        registro_mod.cargar_registro_seguimiento(ruta_seguimiento),
+        registro_mod.cargar_registro_pedidos(ruta_pedidos), causas_registro, rits_terminados, hoy,
     )
     for d in accionables:
         d["caratula"] = d["caratula"] or mapa_caratulas.get(d["rit"], "")
@@ -316,6 +366,31 @@ def responder_causa(
     except (KeyError, ValueError) as e:
         raise DecisionInvalida(str(e.args[0]) if e.args else str(e)) from e
     bitacora_mod.registrar(f"Oficina: Nico informó la novedad de la causa: {respuesta}", rit=rit)
+    return entrada
+
+
+def resolver_insistencia(
+    thread_id: str, accion: str, *, dias: int = DIAS_POSPONER_DEFAULT, hoy: date | None = None,
+    ruta_seguimiento: Path = registro_mod.RUTA_REGISTRO_SEGUIMIENTO,
+) -> dict:
+    """"Ya insistí" (`accion="insistido"`) o posponer `dias` días hábiles
+    (`accion="posponer"`) un borrador de insistencia sin enviar."""
+    from . import agenda as dias_mod
+
+    hoy = hoy or date.today()
+    hasta = None
+    if accion == "posponer":
+        if dias < 1:
+            raise DecisionInvalida("Los días para posponer deben ser al menos 1.")
+        hasta = dias_mod.dias_habiles_despues(hoy, dias)
+    try:
+        entrada = registro_mod.resolver_insistencia_pendiente(
+            thread_id, accion, hoy=hoy, hasta=hasta, ruta=ruta_seguimiento
+        )
+    except (KeyError, ValueError) as e:
+        raise DecisionInvalida(str(e.args[0]) if e.args else str(e)) from e
+    texto = "ya insistió" if accion == "insistido" else f"pospuso la insistencia hasta {entrada['pospuesto_hasta']}"
+    bitacora_mod.registrar(f"Oficina: Nico {texto}", rit=entrada.get("rit"))
     return entrada
 
 

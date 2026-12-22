@@ -5,6 +5,7 @@ valida si el nombre es una de las 6)."""
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 EMPRESAS_VALIDAS = (
@@ -21,13 +22,15 @@ def _normalizar(texto: str) -> str:
     sin_tildes = "".join(
         c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn"
     )
-    return sin_tildes.lower().replace("s.a.", "").replace("s.a", "").strip()
+    sin_aclaraciones = re.sub(r"\([^)]*\)", "", sin_tildes)
+    return sin_aclaraciones.lower().replace("s.a.", "").replace("s.a", "").strip(" .,")
 
 
 def normalizar_empresa(nombre: str | None) -> str | None:
     """Devuelve el nombre canónico (una de `EMPRESAS_VALIDAS`) si `nombre`
-    coincide con alguna (sin importar mayúsculas, tildes, o el sufijo
-    "S.A."/"S.A"), o None si no coincide con ninguna."""
+    coincide con alguna (sin importar mayúsculas, tildes, el sufijo
+    "S.A."/"S.A" ni aclaraciones entre paréntesis como "(UNIMARC, RUT ...)"),
+    o None si no coincide con ninguna."""
     if not nombre:
         return None
     objetivo = _normalizar(nombre)

@@ -416,6 +416,7 @@ function tarjetaDecision(d) {
   if (!d.accionable) return tarjeta;
   if (d.tipo === "audiencia") return tarjetaAudiencia(d, tarjeta);
   if (d.tipo === "novedad") return tarjetaNovedad(d, tarjeta);
+  if (d.tipo === "insistencia") return tarjetaInsistencia(d, tarjeta);
   const etiqueta = d.tipo === "cierre" ? "Confirmar cierre" : "Marcar pedido como cerrado";
   const pregunta = d.tipo === "cierre" ? `¿Confirmar el cierre de la causa ${d.rit}?` : `¿Marcar como cerrado este pedido${d.rit ? " de " + d.rit : ""}?`;
   const caja = el("div", { class: "confirmar" }, pregunta, el("br"));
@@ -469,6 +470,25 @@ function tarjetaNovedad(d, tarjeta) {
       elegido = clave; confirmar.style.display = "inline-block"; confirmar.textContent = "Guardar: " + texto;
     } })));
   tarjeta.append(botones, nota, confirmar);
+  return tarjeta;
+}
+function tarjetaInsistencia(d, tarjeta) {
+  const dias = el("select", { style: "margin:6px 6px 0 0;font:inherit;padding:5px;" },
+    [1, 2, 3, 5].map(n => el("option", { value: String(n), text: `${n} día${n > 1 ? "s" : ""} hábil${n > 1 ? "es" : ""}` })));
+  dias.value = "2";
+  const enviar = async (accion, msg, botones) => {
+    botones.forEach(b => b.disabled = true);
+    try {
+      const r = await fetch("/api/resolver-insistencia", { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN },
+        body: JSON.stringify({ thread_id: d.thread_id, accion, dias: Number(dias.value) }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      estado = j.estado; aviso(msg); render();
+    } catch (e) { aviso("No se pudo: " + e.message, true); botones.forEach(b => b.disabled = false); }
+  };
+  const ya = el("button", { type: "button", style: "margin:6px 6px 0 0;", text: "Ya insistí", onclick: () => enviar("insistido", `Listo: insistencia de ${d.rit || "pedido"} marcada como hecha`, [ya, pos]) });
+  const pos = el("button", { type: "button", style: "margin:6px 6px 0 0;", text: "Posponer", onclick: () => enviar("posponer", `Listo: insistencia de ${d.rit || "pedido"} pospuesta`, [ya, pos]) });
+  tarjeta.append(ya, pos, dias);
   return tarjeta;
 }
 async function ejecutar(d, si, no) {

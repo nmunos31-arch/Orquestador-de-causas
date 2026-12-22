@@ -551,6 +551,47 @@ def sincronizar_avisos(
     return entrada
 
 
+def resolver_insistencia_pendiente(
+    thread_id: str,
+    accion: str,
+    *,
+    hoy=None,
+    hasta=None,
+    ruta: Path = RUTA_REGISTRO_SEGUIMIENTO,
+) -> dict:
+    """Decisión de Nico sobre un borrador de insistencia sin enviar.
+
+    - `"insistido"`: ya insistió por su cuenta; el contador del borrador
+      pendiente parte de cero (`hoy`) y se anota `insistido_manual`.
+    - `"posponer"`: no avisar hasta `hasta` (AAAA-MM-DD, posterior a `hoy`).
+    """
+    if accion not in ("insistido", "posponer"):
+        raise ValueError(f"Acción desconocida: {accion}")
+    hoy = _parsear_fecha(hoy) if hoy is not None else date.today()
+    with _lock(ruta):
+        registro = cargar_registro_seguimiento(ruta)
+        entrada = registro.get(thread_id)
+        if entrada is None or not entrada.get("borrador_pendiente"):
+            raise KeyError(f"El hilo {thread_id} no tiene una insistencia pendiente de enviar.")
+        if accion == "insistido":
+            entrada["borrador_pendiente"] = {"fecha": str(hoy)}
+            entrada["insistido_manual"] = str(hoy)
+            entrada.pop("pospuesto_hasta", None)
+        else:
+            if hasta is None or _parsear_fecha(hasta) <= hoy:
+                raise ValueError("La fecha para posponer debe ser posterior a hoy.")
+            entrada["pospuesto_hasta"] = str(_parsear_fecha(hasta))
+        registro[thread_id] = entrada
+        _guardar(ruta, registro)
+    return entrada
+
+
+def insistencia_pospuesta(entrada: dict | None, hoy) -> bool:
+    """True si la insistencia pendiente de esa entrada está pospuesta hoy."""
+    hasta = (entrada or {}).get("pospuesto_hasta")
+    return bool(hasta) and _parsear_fecha(hoy) < _parsear_fecha(hasta)
+
+
 UMBRAL_TIER_LEJANO_DIAS = 14
 UMBRAL_TIER_MEDIO_DIAS = 8
 CADENCIA_TIER_LEJANO_HABILES = (4, 2)

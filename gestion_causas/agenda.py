@@ -58,6 +58,18 @@ def dias_habiles_antes(fecha_objetivo, n: int, ruta_feriados: Path = RUTA_FERIAD
     return fecha
 
 
+def dias_habiles_despues(fecha_base, n: int, ruta_feriados: Path = RUTA_FERIADOS_DEFAULT) -> date:
+    """Como `dias_habiles_antes`, pero hacia adelante."""
+    feriados = cargar_feriados(ruta_feriados)
+    fecha = _parsear_fecha(fecha_base)
+    restantes = n
+    while restantes > 0:
+        fecha += timedelta(days=1)
+        if es_dia_habil(fecha, feriados):
+            restantes -= 1
+    return fecha
+
+
 def dias_corridos_antes(fecha_objetivo, n: int) -> date:
     """Resta `n` días corridos (sin excluir fines de semana ni feriados) a
     `fecha_objetivo`. Usado para el hito de "14 días corridos antes de la

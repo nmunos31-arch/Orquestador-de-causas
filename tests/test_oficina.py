@@ -212,3 +212,40 @@ class TestAudienciasEnLaOficina:
     def test_responder_audiencia_invalida_levanta_decision_invalida(self, tmp_path):
         with pytest.raises(oficina.DecisionInvalida):
             oficina.responder_audiencia("O-9-2026", "suspendida", ruta_causas=tmp_path / "causas.json")
+
+
+class TestInsistenciaPendiente:
+    @pytest.fixture
+    def con_borrador(self, rutas):
+        registro_mod.registrar_pedido("hilo-2", {
+            "rit": "O-2-2026", "tipo": "documentos", "estado": "esperando", "fecha_envio": "2026-11-20",
+        }, ruta=rutas["ruta_pedidos"])
+        registro_mod.sincronizar_avisos(
+            "hilo-2", [], "documentos", "O-2-2026", {"fecha": "2026-12-03"}, ruta=rutas["ruta_seguimiento"]
+        )
+        return rutas
+
+    def _insistencias(self, rutas):
+        e = oficina.estado_oficina(HOY, **rutas)
+        return [d for d in e["decisiones"] if d["tipo"] == "insistencia"]
+
+    def test_aparece_como_accionable(self, con_borrador):
+        (d,) = self._insistencias(con_borrador)
+        assert d["accionable"] and d["thread_id"] == "hilo-2" and d["origen"] == "seguimiento"
+
+    def test_ya_insisti_reinicia_el_contador(self, con_borrador):
+        oficina.resolver_insistencia("hilo-2", "insistido", hoy=HOY, ruta_seguimiento=con_borrador["ruta_seguimiento"])
+        assert self._insistencias(con_borrador) == []
+        entrada = registro_mod.obtener_seguimiento("hilo-2", con_borrador["ruta_seguimiento"])
+        assert entrada["borrador_pendiente"] == {"fecha": "2026-12-09"} and entrada["insistido_manual"] == "2026-12-09"
+
+    def test_posponer_oculta_hasta_la_fecha(self, con_borrador):
+        oficina.resolver_insistencia("hilo-2", "posponer", dias=2, hoy=HOY, ruta_seguimiento=con_borrador["ruta_seguimiento"])
+        assert self._insistencias(con_borrador) == []
+        entrada = registro_mod.obtener_seguimiento("hilo-2", con_borrador["ruta_seguimiento"])
+        assert registro_mod.insistencia_pospuesta(entrada, HOY)
+        assert not registro_mod.insistencia_pospuesta(entrada, entrada["pospuesto_hasta"])
+
+    def test_hilo_sin_borrador_pendiente_se_rechaza(self, rutas):
+        with pytest.raises(oficina.DecisionInvalida):
+            oficina.resolver_insistencia("no-existe", "insistido", hoy=HOY, ruta_seguimiento=rutas["ruta_seguimiento"])

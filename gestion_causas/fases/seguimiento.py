@@ -290,7 +290,7 @@ def _evaluar_insistencia(
         entrada = registro_mod.obtener_seguimiento(thread_id, ruta_registro_seguimiento) or {}
         pendiente = entrada.get("borrador_pendiente") or {"fecha": fecha_hoy}
         dias_pendiente = dias_mod.dias_habiles_entre(pendiente["fecha"], fecha_hoy)
-        if dias_pendiente >= UMBRAL_DIAS_HABILES_BORRADOR_PENDIENTE:
+        if dias_pendiente >= UMBRAL_DIAS_HABILES_BORRADOR_PENDIENTE and not registro_mod.insistencia_pospuesta(entrada, fecha_hoy):
             acciones.append({
                 "rit": rit,
                 "que": f"Insistencia pendiente de enviar hace {dias_pendiente} días hábiles",

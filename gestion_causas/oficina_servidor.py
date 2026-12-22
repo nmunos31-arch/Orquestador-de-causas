@@ -97,6 +97,12 @@ def crear_manejador(token: str, rutas: dict | None = None):
                         str(cuerpo.get("rit", "")), str(cuerpo.get("respuesta", "")),
                         nota=str(cuerpo.get("nota", "")), **kwargs,
                     )
+                elif self.path == "/api/resolver-insistencia":
+                    kwargs = {"ruta_seguimiento": rutas["ruta_seguimiento"]} if "ruta_seguimiento" in rutas else {}
+                    oficina_mod.resolver_insistencia(
+                        str(cuerpo.get("thread_id", "")), str(cuerpo.get("accion", "")),
+                        dias=int(cuerpo.get("dias") or oficina_mod.DIAS_POSPONER_DEFAULT), **kwargs,
+                    )
                 else:
                     self._json(404, {"error": "No encontrado"})
                     return

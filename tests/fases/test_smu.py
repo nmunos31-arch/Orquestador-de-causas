@@ -142,6 +142,18 @@ class TestFiltroDeEmpresaYDuplicados:
 
         assert resumen["items"] == []
 
+    def test_empresa_no_reconocida_avisa_en_vez_de_saltarla_en_silencio(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [{"id": "thread-1"}])
+        monkeypatch.setattr(smu.gmail_client, "leer_hilo", lambda thread_id: [{
+            "id": "msg-1", "thread_id": "thread-1", "sender": "persona@smu.cl", "subject": "DEMANDA",
+            "cuerpo_texto": CUERPO_CUADRO_ALVI.replace("Alvi", "Falabella"), "adjuntos": [],
+        }])
+
+        resumen = smu.correr({"fecha_hoy": "2026-09-16"}, ruta_registro_causas=tmp_path / "registro_causas.json")
+
+        assert [a["rit"] for a in resumen["acciones"]] == ["M-1-2026"]
+        assert "Falabella" in resumen["acciones"][0]["que"]
+
     def test_cuadro_incompleto_no_genera_item_y_lo_anota(self, tmp_path, monkeypatch):
         monkeypatch.setattr(smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [{"id": "thread-1"}])
         monkeypatch.setattr(smu.gmail_client, "leer_hilo", lambda thread_id: [{
@@ -379,6 +391,58 @@ class TestDemandaYaEnCarpeta:
         entrada = registro_mod.obtener_causa("M-1-2026", ruta=ruta_registro)
         assert entrada["borrador_documentos_draft_id"] == "draft-1"
         assert entrada["documentos_solicitados"]
+
+
+CUERPO_CUANTIA_CON_TEXTO = """\
+Rit: M-200-2026
+Tribunal: Juzgado de Letras del Trabajo de Temuco
+Demandante: JUAN PEREZ
+Demandada: Alvi
+Cuantía: $3.517.513 por recargo legal más las remuneraciones por nulidad del despido
+Materia: Nulidad del despido
+"""
+
+
+class TestCuantiaSaneada:
+    def test_cuantia_sin_texto_extrae_solo_la_parte_monetaria(self):
+        assert smu._cuantia_sin_texto("$3.517.513 por recargo legal más las remuneraciones") == "$3.517.513"
+
+    def test_cuantia_sin_texto_no_toca_valores_solo_numericos(self):
+        assert smu._cuantia_sin_texto("$500.000") == "$500.000"
+        assert smu._cuantia_sin_texto("3045682") == "3045682"
+        assert smu._cuantia_sin_texto("$3.728.871.-") == "$3.728.871.-"
+
+    def test_correr_pasa_cuantia_saneada_a_agregar_causa(self, tmp_path, monkeypatch):
+        """Reproduce el incidente 7314765010: cuantía con texto extra causaba ValueError en limpiar_cuantia."""
+        carpeta_causa = tmp_path / "Minutas" / "Perez con Alvi M-200-2026"
+        monkeypatch.setattr(smu.carpetas_mod, "buscar_carpeta_existente_por_rit", lambda rit: None)
+        monkeypatch.setattr(smu.carpetas_mod, "crear_carpeta_causa", lambda apellido, empresa, rit: carpeta_causa)
+        monkeypatch.setattr(smu.gmail_client, "descargar_adjunto", lambda message_id, attachment_id: b"pdf falso")
+        monkeypatch.setattr(smu.gmail_client, "obtener_o_crear_etiqueta", lambda nombre, color=None: "label-1")
+        monkeypatch.setattr(smu.gmail_client, "aplicar_etiqueta_a_hilo", lambda thread_id, label_id: None)
+        monkeypatch.setattr(smu.gmail_client, "listar_borradores_de_hilo", lambda thread_id: [])
+        monkeypatch.setattr(smu.gmail_client, "crear_borrador", lambda *a, **k: {"id": "draft-1"})
+        monkeypatch.setattr(smu.reasoning, "preguntar", lambda tarea, contexto, schema, ruta_archivo=None, **_kwargs: (
+            {"fecha_despido": "2026-01-08", "ajuste_base_calculo": False, "otros_ajustes": []}
+            if schema is smu.SCHEMA_AJUSTES_DEMANDA else {"resumen": "Texto de prueba."}
+        ))
+        monkeypatch.setattr(smu.gmail_client, "buscar_hilos", lambda query, max_resultados=50: [{"id": "thread-2"}])
+        monkeypatch.setattr(smu.gmail_client, "leer_hilo", lambda thread_id: [{
+            "id": "msg-2", "thread_id": "thread-2", "sender": "persona@smu.cl", "subject": "DEMANDA",
+            "cuerpo_texto": CUERPO_CUANTIA_CON_TEXTO, "adjuntos": [
+                {"filename": "demanda.pdf", "attachment_id": "att-1", "mime_type": "application/pdf", "size": 50000},
+            ],
+        }])
+
+        llamadas_agregar_causa = []
+        monkeypatch.setattr(smu, "agregar_causa", lambda ruta_excel, datos: llamadas_agregar_causa.append(datos))
+
+        smu.correr({"fecha_hoy": "2026-09-16"}, ruta_registro_causas=tmp_path / "registro_causas.json")
+
+        assert len(llamadas_agregar_causa) == 1
+        cuantia_enviada = llamadas_agregar_causa[0]["cuantia"]
+        assert "por recargo legal" not in cuantia_enviada
+        assert "3.517.513" in cuantia_enviada
 
 
 class TestResumenYExcel:

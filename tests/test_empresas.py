@@ -9,6 +9,10 @@ class TestNormalizarEmpresa:
         assert normalizar_empresa("RENDIC HERMANOS S.A.") == "Rendic Hermanos"
         assert normalizar_empresa("salcobrand s.a") == "Salcobrand"
 
+    def test_ignora_la_aclaracion_entre_parentesis(self):
+        nombre = "RENDIC HERMANOS S.A. (UNIMARC, RUT 81.537.600-5)."
+        assert normalizar_empresa(nombre) == "Rendic Hermanos"
+
     def test_ignora_tildes(self):
         assert normalizar_empresa("Servicios Logisticos Santiago") == "Servicios Logísticos Santiago"
 
