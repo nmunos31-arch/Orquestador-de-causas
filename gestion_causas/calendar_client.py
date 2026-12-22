@@ -261,6 +261,10 @@ def es_evento_no_audiencia(resumen: str) -> bool:
         return True
     if "reunion" in texto:
         return True
+    # Confirmado 2026-12-03: M-1321-2026 ("Recordar que nos informen el
+    # nacimiento...") es un recordatorio de Nico, no una audiencia.
+    if "recordar" in texto or "recordatorio" in texto:
+        return True
     return False
 
 

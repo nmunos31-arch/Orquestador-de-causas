@@ -14,7 +14,10 @@ def _stub_fases_smu(monkeypatch, *, generar_resumen=None, agregar_causa=None):
     del Excel — para testear ese camino sin esa dependencia externa, se
     registra un módulo falso en sys.modules con los símbolos que
     `_agregar_fila_excel` necesita."""
+    from gestion_causas.fases.smu import _cuantia_sin_texto
+
     modulo_falso = types.ModuleType("gestion_causas.fases.smu")
+    modulo_falso._cuantia_sin_texto = _cuantia_sin_texto
     modulo_falso.RUTA_EXCEL_JUICIOS = "excel-falso.xlsx"
     modulo_falso._generar_resumen_narrativo = generar_resumen or (lambda campos, cuerpo: {"resumen": "texto"})
     modulo_falso.agregar_causa = agregar_causa or (lambda ruta, datos: None)
@@ -241,6 +244,16 @@ class TestProcesarEvento:
         assert "Excel pendiente" in resultado["detalle"]
 
 
+def test_excel_recibe_la_cuantia_sin_el_texto_que_la_acompana(monkeypatch):
+    """Mismo fallo que el incidente 7314765010, por la ruta de calendario."""
+    llamadas = []
+    _stub_fases_smu(monkeypatch, agregar_causa=lambda ruta, datos: llamadas.append(datos))
+    campos = {"rit": "M-1-2026", "tribunal": "JLT Temuco", "cuantia": "$3.517.513 por recargo legal"}
+
+    assert calendario._agregar_fila_excel("M-1-2026", campos, "", [])
+    assert llamadas[0]["cuantia"] == "$3.517.513"
+
+
 class TestCorrerDePuntaAPunta:
     def test_sin_eventos(self, monkeypatch):
         monkeypatch.setattr(calendario, "_eventos_candidatos", lambda ctx: [])
@@ -272,3 +285,29 @@ class TestCorrerDePuntaAPunta:
         # No se encontró hilo de origen (buscar_hilos devuelve []), así que
         # no hay "demandante" en los campos extraídos del cuadro-resumen.
         assert resumen["titular"] == "1 causa nueva detectada por calendario (con Preunic)"
+
+
+class TestNombreDeCarpetaConApellidoPaterno:
+    def test_la_carpeta_nueva_usa_el_apellido_paterno(self, tmp_path, monkeypatch):
+        apellidos = []
+        monkeypatch.setattr(calendario.gmail_client, "buscar_hilos", lambda rit, **k: [{"id": "thread-1"}])
+        monkeypatch.setattr(
+            calendario.gmail_client, "leer_hilo",
+            lambda thread_id, **k: [_mensaje(
+                cuerpo="Rit: M-1-2026\nTribunal: X\nCuantia: $100\nDemandante: Nayaret Damaris Echeverría Cruces"
+            )],
+        )
+        monkeypatch.setattr(calendario.carpetas_mod, "buscar_carpeta_existente_por_rit", lambda rit: None)
+        monkeypatch.setattr(
+            calendario.carpetas_mod, "crear_carpeta_causa",
+            lambda apellido, empresa, rit: apellidos.append(apellido) or tmp_path,
+        )
+        monkeypatch.setattr(calendario.gmail_client, "obtener_o_crear_etiqueta", lambda *a, **k: "label-1")
+        monkeypatch.setattr(calendario.gmail_client, "aplicar_etiqueta_a_hilo", lambda *a, **k: None)
+        monkeypatch.setattr(calendario.bitacora_mod, "registrar", lambda *a, **k: None)
+
+        calendario._procesar_evento(
+            "M-1-2026", _evento(empresa="Preunic"), tmp_path / "registro_causas.json", [], []
+        )
+
+        assert apellidos == ["Echeverría"]

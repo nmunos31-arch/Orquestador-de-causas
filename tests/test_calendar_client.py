@@ -322,6 +322,9 @@ class TestEsEventoNoAudiencia:
         assert calendar_client.es_evento_no_audiencia('Reunión preparatoria "Tiznado con Salcobrand" M-744-2026') is True
 
     def test_audiencia_unica_si_es_audiencia(self):
+        assert calendar_client.es_evento_no_audiencia(
+            'Recordar que nos informen el nacimiento del hijo "Preunic con Valenzuela" M-1321-2026'
+        ) is True
         assert calendar_client.es_evento_no_audiencia("Audiencia Unica M-643-2026") is False
 
 

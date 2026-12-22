@@ -647,3 +647,74 @@ class TestPedidosSinItemsYReapertura:
         assert pedido["message_id"] == "msg-nuevo"
         assert pedido["items_recibidos"] == []
         assert pedido["items_pedidos"] == ["Liquidaciones"]
+
+
+class TestAudienciaDesdeCalendario:
+    """M-1637-2026 (2026-12-10): audiencia en el calendario (12-03-2027) pero sin
+    `fecha_audiencia` en registro_causas, y se informaba como no agendada."""
+
+    def test_usa_el_mapa_del_calendario_y_saca_el_pedido_de_gestion_manual(self, tmp_path, monkeypatch):
+        rutas = _registrar_pedido(
+            tmp_path, tipo="acuerdo", fecha_envio="2026-09-01", estado="gestion_manual", message_id="msg-pedido"
+        )
+        registro_mod.registrar_causa("M-1-2026", {}, ruta=rutas["ruta_registro_causas"])
+        hilo = [
+            _mensaje(sender=seguimiento.CUENTA_TRABAJO, fecha="Tue, 01 Sep 2026 10:00:00 -0400", id="msg-pedido"),
+            _mensaje(sender=seguimiento.CUENTA_TRABAJO, fecha="Sat, 05 Sep 2026 10:00:00 -0400", id="aviso-1"),
+            _mensaje(sender=seguimiento.CUENTA_TRABAJO, fecha="Tue, 08 Sep 2026 10:00:00 -0400", id="aviso-2"),
+        ]
+        ruta_mapa = tmp_path / "audiencias.json"
+        ruta_mapa.write_text(json.dumps({"rit_a_audiencia": {"M-1-2026": {"fecha": "2027-03-12"}}}), encoding="utf-8")
+        monkeypatch.setattr(seguimiento.mapas_mod, "leer_mapa_hilos", lambda c: {"hilos": {"thread-1": hilo}})
+        monkeypatch.setattr(seguimiento, "_verificar_borradores_pendientes", lambda *a: {"enviados": []})
+        monkeypatch.setattr(seguimiento, "_pedidos_desde_etiqueta", lambda *a: {"creados": []})
+        monkeypatch.setattr(seguimiento.gmail_client, "crear_borrador", lambda *a, **k: {"id": "draft-1"})
+        monkeypatch.setattr(seguimiento.bitacora_mod, "registrar", lambda *a, **k: None)
+
+        resultado = seguimiento.correr(
+            {"fecha_hoy": "2026-09-16", "mapa_audiencias": {"ruta": str(ruta_mapa)}}, **rutas
+        )
+
+        assert resultado["acciones"] == []
+        assert [i["detalle"] for i in resultado["items"]] == ["3º aviso de insistencia"]
+        entrada = registro_mod.obtener_pedido("thread-1", ruta=rutas["ruta_registro_pedidos"])
+        assert entrada["estado"] == "esperando"
+
+
+class TestSinInsistencia:
+    def test_causa_excluida_no_genera_insistencia_ni_aviso_de_pendiente(self, tmp_path, monkeypatch):
+        rutas = _registrar_pedido(tmp_path, tipo="acuerdo", fecha_envio="2026-09-01")
+        registro_mod.registrar_causa("M-1-2026", {"sin_insistencia": True}, ruta=rutas["ruta_registro_causas"])
+        creados = []
+        monkeypatch.setattr(seguimiento.gmail_client, "crear_borrador", lambda *a, **k: creados.append(1) or {"id": "d"})
+        monkeypatch.setattr(seguimiento.bitacora_mod, "registrar", lambda *a, **k: None)
+        hilo = []  # sin borrador previo: sin la exclusión se crearía uno
+        acciones, items = [], []
+
+        resultado = seguimiento._procesar_pedido(
+            {"thread_id": "thread-1", "tipo": "acuerdo", "fecha_envio": "2026-09-01", "rit": "M-1-2026"},
+            "2026-09-16", {},
+            rutas["ruta_registro_pedidos"], rutas["ruta_registro_seguimiento"], rutas["ruta_registro_causas"],
+            acciones, items, {"thread-1": hilo},
+        )
+
+        assert (resultado, creados, acciones, items) == ("sin_novedad", [], [], [])
+
+    def test_recordar_el_avisa_desde_esa_fecha(self, tmp_path):
+        rutas = _registrar_pedido(tmp_path, tipo="acuerdo", fecha_envio="2026-09-01")
+        registro_mod.registrar_causa(
+            "M-1-2026", {"sin_insistencia": True, "recordar_el": "2026-10-01"}, ruta=rutas["ruta_registro_causas"]
+        )
+
+        def acciones_el(hoy):
+            acciones = []
+            seguimiento._procesar_pedido(
+                {"thread_id": "thread-1", "tipo": "acuerdo", "fecha_envio": "2026-09-01", "rit": "M-1-2026"},
+                hoy, {},
+                rutas["ruta_registro_pedidos"], rutas["ruta_registro_seguimiento"], rutas["ruta_registro_causas"],
+                acciones, [], {"thread-1": []},
+            )
+            return [a["que"] for a in acciones]
+
+        assert acciones_el("2026-09-30") == []
+        assert acciones_el("2026-10-01") == ["Recordatorio que pediste: revisar el pedido sin respuesta (acuerdo)"]

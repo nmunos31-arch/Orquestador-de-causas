@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquetas del panel · 3 propuestas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#ccc}
+nav{display:flex;gap:8px;align-items:center;padding:8px 14px;background:#111;color:#bbb;font-size:13px;flex-wrap:wrap}
+nav button{font:inherit;border:1px solid #555;background:none;color:#eee;border-radius:999px;padding:5px 14px;cursor:pointer}
+nav button.act{background:#fff;color:#111}
+nav span{margin-left:auto}
+.d{display:none;min-height:calc(100vh - 46px);padding:22px}
+.d.act{display:block}
+h1,h2,h3,p{margin:0}
+.btn{display:inline-block;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;border:1px solid currentColor;margin:8px 6px 0 0}
+
+/* A · Bandeja */
+#a{background:#f7f5f0;color:#22201c}
+#a h1,#a h2{font-family:Georgia,serif;font-weight:400}
+#a .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:2px solid #22201c;padding-bottom:10px}
+#a h1{font-size:28px}
+#a .equipo{display:flex;gap:14px;font-size:12px;padding:10px 0;border-bottom:1px solid #ddd8cc;flex-wrap:wrap}
+#a .equipo i,#b .equipo i,#c .equipo i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#3a8f5c}
+#a .equipo i.w,#b .equipo i.w,#c .equipo i.w{background:#d98a0b}
+#a .equipo i.e,#b .equipo i.e,#c .equipo i.e{background:#c6362f}
+#a .cols{display:grid;grid-template-columns:minmax(260px,1fr) 1.5fr;gap:22px;margin-top:18px}
+#a .it{padding:12px 14px;border-bottom:1px solid #ddd8cc;border-left:4px solid transparent;font-size:13px}
+#a .it b{display:block;font-size:14px}
+#a .it small{color:#77715f}
+#a .it.alta{border-left-color:#c6362f}
+#a .it.media{border-left-color:#d98a0b}
+#a .it.sel{background:#fff}
+#a .ficha{background:#fff;border:1px solid #ddd8cc;padding:24px 28px;align-self:start}
+#a .ficha h2{font-size:24px;margin:4px 0 12px}
+#a .ficha dl{display:grid;grid-template-columns:130px 1fr;gap:8px;font-size:14px;margin:18px 0}
+#a dt{color:#77715f}
+#a dd{margin:0}
+#a .btn.pri{background:#22201c;color:#fff;border-color:#22201c}
+
+/* B · Horizonte */
+#b{background:#10151f;color:#e6ebf5}
+#b .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+#b h1{font-size:20px}
+#b .equipo{display:flex;gap:12px;font-size:12px;color:#94a0b8;flex-wrap:wrap}
+#b .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+#b .k{background:#182032;border-radius:12px;padding:12px 16px;font-size:12px;color:#94a0b8}
+#b .k b{display:block;font-size:30px;color:#fff}
+#b .k.r b{color:#ff7a70}
+#b .k.y b{color:#ffc14d}
+#b .scroll{overflow-x:auto}
+#b .g{display:grid;grid-template-columns:120px repeat(10,minmax(78px,1fr));min-width:900px;background:#182032;border-radius:12px;padding:8px}
+#b .g>div{border-bottom:1px solid #273149;border-right:1px solid #273149;padding:6px;font-size:11px;min-height:62px}
+#b .g>.h{min-height:0;color:#94a0b8;text-align:center;text-transform:uppercase}
+#b .g>.h.hoy{color:#10151f;background:#7ab8ff;font-weight:700;border-radius:6px}
+#b .g>.emp{font-weight:700;font-size:12px}
+#b .ev{border-radius:6px;padding:4px 6px;margin-bottom:4px;background:#2b4a7d}
+#b .ev.al{background:#7a2e2b}
+#b .ev.pe{background:#6b4d14}
+#b .pie{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#b .dec{background:#182032;border-left:4px solid #ff7a70;border-radius:10px;padding:12px;font-size:13px;color:#7ab8ff}
+#b .dec p{color:#e6ebf5}
+
+/* C · Flujo */
+#c{background:#eef2f1;color:#17302c}
+#c .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+#c h1{font-size:20px}
+#c .equipo{display:flex;gap:8px;font-size:12px;flex-wrap:wrap}
+#c .equipo span{background:#fff;border-radius:999px;padding:5px 11px}
+#c .scroll{overflow-x:auto;margin-top:18px}
+#c .tab{display:grid;grid-template-columns:repeat(6,minmax(140px,1fr));gap:10px;min-width:890px}
+#c .col{background:#e0e8e6;border-radius:12px;padding:8px}
+#c .col h3{font-size:12px;display:flex;justify-content:space-between;gap:6px;padding:4px 4px 10px;min-height:44px}
+#c .card{background:#fff;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#c .card b{display:block;font-size:13px}
+#c .card small{color:#5d7671;display:block}
+#c .tag{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:6px;font-weight:700;font-size:11px;background:#ffedd5;color:#9a3412}
+#c .tag.r{background:#fee2e2;color:#991b1b}
+#c .tag.az{background:#dbeafe;color:#1e40af}
+#c .card.tu{outline:2px solid #0f766e}
+#c .card .btn{color:#0f766e}
+
+@media(max-width:800px){#a .cols,#b .pie{grid-template-columns:1fr}#b .kpis{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <button data-d="a">A · Bandeja</button>
+  <button data-d="b">B · Horizonte</button>
+  <button data-d="c">C · Flujo</button>
+  <span>Maquetas con datos ficticios · los botones no hacen nada</span>
+</nav>
+
+<section class="d" id="a">
+  <div class="top"><h1>Hoy tienes 4 decisiones</h1><small>Martes 22 de diciembre · corrida de la mañana · 27 causas activas</small></div>
+  <div class="equipo"><span><i></i>Vigía</span><span><i></i>Recepción</span><span><i></i>Archivista</span><span><i class="w"></i>Redactora</span><span><i class="w"></i>Insistidor</span><span><i class="w"></i>Relator</span><span><i class="e"></i>Mecánico: 1 error</span></div>
+  <div class="cols">
+    <div>
+      <div class="it alta sel"><b>¿Qué pasó en la audiencia?</b>O-101-2026 · Pérez con Empresa A<br><small>Preparatoria del 18-12 · Relator</small></div>
+      <div class="it alta"><b>Confirmar cierre</b>M-202-2026 · Soto con Empresa B<br><small>Pago recibido · Insistidor</small></div>
+      <div class="it media"><b>Insistir documentos</b>T-303-2026 · Díaz con Empresa A<br><small>5 días hábiles sin respuesta</small></div>
+      <div class="it media"><b>Borrador sin enviar</b>O-404-2026 · Rojas con Empresa C<br><small>Minuta · Redactora</small></div>
+    </div>
+    <article class="ficha">
+      <small>O-101-2026 · Relator</small>
+      <h2>Pérez con Empresa A</h2>
+      <p>La audiencia preparatoria del 18 de diciembre ya pasó. ¿Qué ocurrió?</p>
+      <span class="btn pri">Se realizó</span><span class="btn">Reprogramada</span><span class="btn">Conciliación</span>
+      <dl>
+        <dt>Fase</dt><dd>Minuta generada</dd>
+        <dt>Próximo evento</dt><dd>Sin fecha registrada</dd>
+        <dt>Pedidos abiertos</dt><dd>Liquidaciones de sueldo (2º aviso)</dd>
+        <dt>Último movimiento</dt><dd>15-12 · minuta enviada</dd>
+      </dl>
+    </article>
+  </div>
+</section>
+
+<section class="d" id="b">
+  <div class="top"><h1>Próximas dos semanas</h1><div class="equipo"><span><i></i>Vigía</span><span><i></i>Recepción</span><span><i></i>Archivista</span><span><i class="w"></i>Redactora</span><span><i class="w"></i>Insistidor</span><span><i class="w"></i>Relator</span><span><i class="e"></i>Mecánico</span></div></div>
+  <div class="kpis"><div class="k r"><b>4</b>decisiones tuyas</div><div class="k"><b>7</b>audiencias en 10 días hábiles</div><div class="k y"><b>5</b>pedidos sin respuesta</div><div class="k"><b>27</b>causas activas</div></div>
+  <div class="scroll"><div class="g">
+    <div class="h"></div><div class="h hoy">Mar 22</div><div class="h">Mié 23</div><div class="h">Jue 24</div><div class="h">Lun 28</div><div class="h">Mar 29</div><div class="h">Mié 30</div><div class="h">Lun 4</div><div class="h">Mar 5</div><div class="h">Mié 6</div><div class="h">Jue 7</div>
+    <div class="emp">Empresa A</div><div><div class="ev pe">Insistir T-303</div></div><div></div><div><div class="ev">Única O-111</div></div><div></div><div></div><div><div class="ev">Prep. O-112</div></div><div></div><div></div><div><div class="ev">Juicio T-303</div></div><div></div>
+    <div class="emp">Empresa B</div><div><div class="ev al">Cierre M-202</div></div><div><div class="ev">Única M-221</div></div><div></div><div></div><div><div class="ev pe">Vence pago M-222</div></div><div></div><div></div><div><div class="ev">Prep. O-223</div></div><div></div><div></div>
+    <div class="emp">Empresa C</div><div></div><div><div class="ev al">Minuta O-404 sin enviar</div></div><div></div><div><div class="ev">Prep. O-404</div></div><div></div><div></div><div></div><div></div><div></div><div><div class="ev">Única M-431</div></div>
+  </div></div>
+  <div class="pie">
+    <div class="dec"><p><b>O-101 · Pérez</b><br>¿Qué pasó en la audiencia del 18-12?</p><span class="btn">Responder</span></div>
+    <div class="dec"><p><b>M-202 · Soto</b><br>Pago recibido: confirmar cierre.</p><span class="btn">Confirmar</span></div>
+    <div class="dec"><p><b>T-303 · Díaz</b><br>Documentos sin respuesta hace 5 días.</p><span class="btn">Ya insistí</span></div>
+  </div>
+</section>
+
+<section class="d" id="c">
+  <div class="top"><h1>Dónde está cada causa</h1><div class="equipo"><span><i></i>Vigía</span><span><i></i>Recepción</span><span><i></i>Archivista</span><span><i class="w"></i>Redactora</span><span><i class="w"></i>Insistidor</span><span><i class="w"></i>Relator</span><span><i class="e"></i>Mecánico</span></div></div>
+  <div class="scroll"><div class="tab">
+    <div class="col"><h3>Recién registrada<span>3</span></h3>
+      <div class="card"><b>O-501-2026</b>Vera<small>Empresa A</small><span class="tag az">Única 15-01</span></div>
+      <div class="card"><b>M-502-2026</b>Lagos<small>Empresa C</small></div></div>
+    <div class="col"><h3>Demanda guardada, en curso<span>14</span></h3>
+      <div class="card"><b>T-303-2026</b>Díaz<small>Empresa A</small><span class="tag">5 días sin respuesta</span><br><span class="btn">Ya insistí</span></div>
+      <div class="card"><b>O-112-2026</b>Mora<small>Empresa A</small><span class="tag az">Prep. 30-12</span></div></div>
+    <div class="col"><h3>Ofrecimiento enviado<span>4</span></h3>
+      <div class="card"><b>O-223-2026</b>Fuentes<small>Empresa B</small><span class="tag">12 días sin novedades</span></div></div>
+    <div class="col"><h3>Acuerdo pendiente de pago<span>2</span></h3>
+      <div class="card"><b>M-222-2026</b>Silva<small>Empresa B</small><span class="tag r">Vence 29-12</span></div></div>
+    <div class="col"><h3>Pago recibido, falta cierre<span>1</span></h3>
+      <div class="card tu"><b>M-202-2026</b>Soto<small>Empresa B · te toca a ti</small><span class="btn">Confirmar cierre</span></div></div>
+    <div class="col"><h3>Minuta generada<span>3</span></h3>
+      <div class="card tu"><b>O-101-2026</b>Pérez<small>Empresa A · te toca a ti</small><span class="tag r">Audiencia pasada</span><br><span class="btn">¿Qué pasó?</span></div>
+      <div class="card tu"><b>O-404-2026</b>Rojas<small>Empresa C · te toca a ti</small><span class="tag">Borrador sin enviar</span></div></div>
+  </div></div>
+</section>
+
+<script>
+function ver(d){
+  if(!["a","b","c"].includes(d)) d="a";
+  document.querySelectorAll(".d").forEach(s=>s.classList.toggle("act",s.id===d));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act",b.dataset.d===d));
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{history.replaceState(null,"","#"+b.dataset.d);ver(b.dataset.d)});
+ver(location.hash.slice(1));
+</script>
+</body>
+</html>

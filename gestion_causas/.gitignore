@@ -8,6 +8,7 @@ registro_causas.json
 registro_ceco.json
 registro_seguimiento.json
 registro_pedidos.json
+registro_incidentes.json
 bitacora.md
 cache_eventos_calendario.json
 _contexto_corrida.json
@@ -19,6 +20,7 @@ _panel_resumen_temp.json
 _panel_temp.html
 uso_tokens.jsonl
 cache_razonamiento.json
+_ultima_corrida.json
 *.lock
 *.tmp
 

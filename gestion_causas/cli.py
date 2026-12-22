@@ -497,12 +497,100 @@ def cmd_cerrar_pedido(args) -> int:
     if args.dry_run:
         _imprimir_json({"simulado": True, "accion": "cerrar-pedido", "thread_id": args.thread_id, "estado": args.estado})
         return 0
-    pedido = registro_mod.obtener_pedido(args.thread_id)
-    entrada = registro_mod.registrar_pedido(args.thread_id, {"estado": args.estado})
-    if pedido and pedido.get("label_id") and args.estado == "completo":
-        gmail_client.quitar_etiqueta_de_hilo(args.thread_id, pedido["label_id"])
+    _imprimir_json(cerrar_pedido(args.thread_id, args.estado))
+    return 0
+
+
+def cmd_responder_audiencia(args) -> int:
+    """Fase 'post_audiencia': Nico informa qué pasó en una audiencia vencida."""
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "responder-audiencia", "rit": args.rit, "resultado": args.resultado})
+        return 0
+    entrada = registro_mod.registrar_resultado_audiencia(
+        args.rit, args.resultado, fecha=args.fecha, nueva_fecha=args.nueva_fecha, nota=args.nota
+    )
+    bitacora_mod.registrar(
+        f"Resultado de audiencia del {entrada['fecha']}: {args.resultado}"
+        + (f" (nueva fecha {args.nueva_fecha})" if args.nueva_fecha else "")
+        + (f" — {args.nota}" if args.nota else ""),
+        rit=args.rit,
+    )
     _imprimir_json(entrada)
     return 0
+
+
+def responder_causa(rit: str, respuesta: str, *, nota: str = "", ruta_causas=None, ruta_pedidos=None) -> dict:
+    """Lógica de `responder-causa`, reutilizable fuera de la CLI (la usa la
+    oficina): anota la novedad y, con "recibido", cierra los pedidos abiertos
+    de la causa."""
+    rutas = {}
+    if ruta_causas is not None:
+        rutas["ruta_causas"] = ruta_causas
+    if ruta_pedidos is not None:
+        rutas["ruta_pedidos"] = ruta_pedidos
+    abiertos = registro_mod.pedidos_abiertos(
+        **({"ruta": ruta_pedidos} if ruta_pedidos is not None else {}),
+        **({"ruta_causas": ruta_causas} if ruta_causas is not None else {}),
+    )
+    entrada = registro_mod.registrar_novedad_causa(rit, respuesta, nota=nota, **rutas)
+    if respuesta == "recibido":
+        for pedido in abiertos:
+            if pedido.get("rit") and registro_mod.normalizar_rit(pedido["rit"]) == registro_mod.normalizar_rit(rit):
+                cerrar_pedido(pedido["thread_id"], "completo", ruta=ruta_pedidos)
+    return entrada
+
+
+def cmd_responder_causa(args) -> int:
+    """Fase 'post_audiencia': Nico informa qué pasó con una causa con pedidos abiertos."""
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "responder-causa", "rit": args.rit, "respuesta": args.respuesta})
+        return 0
+    entrada = responder_causa(args.rit, args.respuesta, nota=args.nota)
+    bitacora_mod.registrar(
+        f"Novedad de la causa: {args.respuesta}" + (f" — {args.nota}" if args.nota else ""), rit=args.rit
+    )
+    _imprimir_json(entrada)
+    return 0
+
+
+def cmd_incidentes(args) -> int:
+    from gestion_causas.fases import incidentes as incidentes_mod
+    registro = incidentes_mod.cargar_incidentes()
+    _imprimir_json({"incidentes": [i for i in registro.values() if args.todos or i["estado"] != "resuelto"]})
+    return 0
+
+
+def cmd_incidentes_enviar(args) -> int:
+    """Manda a Claude (una sesión, rama claude/incidente-* en un worktree) los incidentes pendientes."""
+    from gestion_causas.fases import incidentes as incidentes_mod
+    if args.dry_run:
+        _imprimir_json({"simulado": True, "accion": "incidentes-enviar"})
+        return 0
+    _imprimir_json(incidentes_mod.enviar_pendientes(forzar=args.forzar))
+    return 0
+
+
+def cmd_resolver_incidente(args) -> int:
+    from gestion_causas.fases import incidentes as incidentes_mod
+    _imprimir_json(incidentes_mod.resolver_incidente(args.id, nota=args.nota))
+    return 0
+
+
+def cmd_audiencias_pendientes(args) -> int:
+    _imprimir_json({"pendientes": registro_mod.audiencias_sin_resultado()})
+    return 0
+
+
+def cerrar_pedido(thread_id: str, estado: str, ruta=None) -> dict:
+    """Lógica de `cerrar-pedido`, reutilizable fuera de la CLI (la usa la
+    oficina): marca el estado y, si el pedido vino por etiqueta y queda
+    completo, le quita Esperando-Respuesta en Gmail."""
+    kwargs = {} if ruta is None else {"ruta": ruta}
+    pedido = registro_mod.obtener_pedido(thread_id, **kwargs)
+    entrada = registro_mod.registrar_pedido(thread_id, {"estado": estado}, **kwargs)
+    if pedido and pedido.get("label_id") and estado == "completo":
+        gmail_client.quitar_etiqueta_de_hilo(thread_id, pedido["label_id"])
+    return entrada
 
 
 def cmd_migrar_pedidos_bootstrap(args) -> int:
@@ -1085,6 +1173,40 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--thread-id", required=True)
     p.add_argument("--estado", required=True, choices=["completo", "gestion_manual"])
     p.set_defaults(func=cmd_cerrar_pedido)
+
+    p = sub.add_parser(
+        "responder-audiencia",
+        help="Fase 'post_audiencia': informa qué pasó en una audiencia de juicio/única ya vencida",
+    )
+    p.add_argument("--rit", required=True)
+    p.add_argument("--resultado", required=True, choices=sorted(registro_mod.RESULTADOS_AUDIENCIA))
+    p.add_argument("--fecha", help="Fecha AAAA-MM-DD de la audiencia (por defecto, la que se está preguntando)")
+    p.add_argument("--nueva-fecha", help="AAAA-MM-DD de la nueva audiencia (para 'reprogramada')")
+    p.add_argument("--nota", default="")
+    p.set_defaults(func=cmd_responder_audiencia)
+
+    p = sub.add_parser("responder-causa", help="Fase 'post_audiencia': informa qué pasó con una causa con pedidos abiertos")
+    p.add_argument("--rit", required=True)
+    p.add_argument("--respuesta", required=True, choices=sorted(registro_mod.RESPUESTAS_CAUSA))
+    p.add_argument("--nota", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_responder_causa)
+
+    p = sub.add_parser("incidentes", help="Trabajador 'incidentes': lista los incidentes técnicos abiertos")
+    p.add_argument("--todos", action="store_true", help="Incluye los resueltos")
+    p.set_defaults(func=cmd_incidentes)
+
+    p = sub.add_parser("incidentes-enviar", help="Manda a una sesión de Claude los incidentes de código pendientes (rama claude/incidente-* en un worktree)")
+    p.add_argument("--forzar", action="store_true", help="Ignora el máximo de intentos y el enfriamiento")
+    p.set_defaults(func=cmd_incidentes_enviar)
+
+    p = sub.add_parser("resolver-incidente", help="Marca un incidente como resuelto a mano")
+    p.add_argument("--id", required=True)
+    p.add_argument("--nota", default="")
+    p.set_defaults(func=cmd_resolver_incidente)
+
+    p = sub.add_parser("audiencias-pendientes", help="Fase 'post_audiencia': lista audiencias vencidas sin resultado informado")
+    p.set_defaults(func=cmd_audiencias_pendientes)
 
     p = sub.add_parser(
         "migrar-pedidos-bootstrap",

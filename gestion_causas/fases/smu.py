@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import sys
 import tempfile
 import unicodedata
@@ -288,16 +289,21 @@ def correr(
                 continue
 
         empresa = normalizar_empresa(campos.get("demandada", ""))
-        if empresa is None:
-            continue
-
         rit = campos["rit"]
         if registro_mod.causa_ya_registrada(rit, ruta=ruta_registro_causas):
             continue
 
+        if empresa is None:
+            acciones.append({
+                "rit": rit,
+                "que": f"Demanda no procesada: no se reconoce la demandada \"{campos.get('demandada', '')}\" — cargar la causa a mano.",
+                "urgencia": "media",
+            })
+            continue
+
         ceco = _buscar_ceco_en_mensajes(mensajes)
 
-        apellido = campos.get("demandante", "").split()[-1].title() if campos.get("demandante") else rit
+        apellido = carpetas_mod.apellido_paterno(campos["demandante"]) if campos.get("demandante") else rit
 
         carpeta_existente = carpetas_mod.buscar_carpeta_existente_por_rit(rit)
         carpeta = carpeta_existente or carpetas_mod.crear_carpeta_causa(apellido, empresa, rit)
@@ -374,7 +380,7 @@ def correr(
                     "juzgado": campos.get("tribunal", ""),
                     "materia": campos.get("materia", ""),
                     "causa": rit,
-                    "cuantia": campos.get("cuantia", ""),
+                    "cuantia": _cuantia_sin_texto(campos.get("cuantia", "")),
                     "resumen": deteccion_resumen.get("resumen", ""),
                 }
                 try:
@@ -574,6 +580,20 @@ def _evaluar_ajustes_demanda(campos: dict, ruta_demanda: Path) -> dict:
         tarea, contexto, SCHEMA_AJUSTES_DEMANDA, ruta_archivo=ruta_demanda,
         etiqueta="smu.ajustes_demanda",
     )
+
+
+_RE_CUANTIA_MONETARIA = re.compile(r"^\$?\s*[\d.,]+-?")
+
+
+def _cuantia_sin_texto(cuantia: str) -> str:
+    """Extrae solo la parte numérica/monetaria de un campo cuantía crudo.
+
+    El cuadro-resumen a veces incluye texto explicativo después del monto
+    (ej. "$3.517.513 por recargo legal más las remuneraciones por nulidad del
+    despido"). `limpiar_cuantia` en el script de Excel espera solo el número,
+    así que se recorta todo lo que venga después de la parte monetaria."""
+    m = _RE_CUANTIA_MONETARIA.match(cuantia.strip())
+    return m.group(0).strip() if m else cuantia
 
 
 DOMINIOS_SMU = ("smu.cl", "sb.cl", "unimarc.cl")

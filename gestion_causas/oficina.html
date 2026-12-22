@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina · Gestión de causas</title>
+<style>
+  :root {
+    --fondo: #eef1fb; --fondo2: #dfe5f6; --tinta: #1e2340; --suave: #6b7394; --linea: #d5dbef;
+    --tarjeta: #ffffff; --azul: #4f6bed; --ok: #16a34a; --alerta: #f59e0b; --error: #e5484d; --gris: #98a0bd;
+    --fondo-alto: #f7f8ff; --hover: #eef1fb; --aviso-bg: #fff7e0; --sombra: rgba(40,55,120,.08);
+  }
+  body.oscuro, body.atenuada {
+    --fondo: #151933; --fondo2: #0d1022; --tinta: #e8ebff; --suave: #9aa3c7; --linea: #2f3660;
+    --tarjeta: #1b2040; --azul: #8aa0ff; --fondo-alto: #1d2245; --hover: #252b52; --aviso-bg: #3a3115; --sombra: rgba(0,0,0,.4);
+  }
+  body.oscuro .estado-ok, body.atenuada .estado-ok { color: #4ade80; }
+  body.oscuro .estado-error, body.atenuada .estado-error { color: #ff8b8f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; color: var(--tinta);
+         background: radial-gradient(1200px 700px at 40% 0%, var(--fondo-alto) 0%, var(--fondo) 55%, var(--fondo2) 100%); min-height: 100vh; }
+  header { padding: 14px 24px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  header .meta { font-size: 13px; color: var(--suave); }
+  header .acciones { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  header button { font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: var(--tarjeta);
+                  border: 1px solid var(--linea); border-radius: 999px; color: var(--tinta); box-shadow: 0 1px 2px rgba(30,35,64,.06); }
+  header button:hover { border-color: var(--azul); }
+  main { display: flex; gap: 18px; padding: 0 24px 24px; align-items: flex-start; }
+  #oficina { flex: 1; min-width: 0; }
+  #escena { width: 100%; height: auto; display: block; }
+  aside { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 14px 16px;
+             box-shadow: 0 6px 24px var(--sombra); overflow-wrap: anywhere; }
+  .tarjeta h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+  .fila { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 7px 8px; border-radius: 10px;
+          font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .fila:hover, .fila.sel { background: var(--hover); }
+  .fila .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .fila .nombre { font-size: 14px; font-weight: 600; flex: 1; }
+  .chip-estado { font-size: 10px; font-weight: 700; letter-spacing: .6px; padding: 3px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .c-ok { background: var(--ok); } .c-alerta { background: var(--alerta); color: #3b2a00; } .c-error { background: var(--error); } .c-gris { background: var(--gris); }
+  #detalle h3 { margin: 0 0 2px; font-size: 18px; }
+  .rol { color: var(--suave); font-size: 13px; margin-bottom: 10px; }
+  .vacio { color: var(--suave); font-size: 14px; margin: 0; }
+  .chip { display: inline-block; background: var(--hover); border-radius: 999px; padding: 2px 9px; margin: 0 4px 4px 0; font-size: 12px; }
+  .bloque { border-left: 3px solid var(--linea); padding: 3px 0 3px 10px; margin: 8px 0; font-size: 13px; }
+  .bloque .det { color: var(--suave); }
+  .estado-ok { color: #15803d; font-weight: 600; } .estado-error { color: #b42318; font-weight: 600; }
+  .nota { font-size: 12px; color: var(--suave); margin: 3px 0; }
+  .decision { border: 1px solid var(--linea); background: var(--tarjeta); padding: 10px 12px; margin: 8px 0; font-size: 13px; border-radius: 12px; border-left-width: 6px; }
+  .decision.alta { border-left-color: var(--error); } .decision.media { border-left-color: var(--alerta); } .decision.baja { border-left-color: var(--gris); }
+  .decision .origen { font-size: 11px; color: var(--suave); margin-top: 2px; }
+  .decision button { margin-top: 8px; font: inherit; font-weight: 600; font-size: 13px; padding: 7px 14px; cursor: pointer;
+                     background: var(--ok); color: #fff; border: 0; border-radius: 999px; }
+  .decision button:disabled { opacity: .5; cursor: wait; }
+  .decision .confirmar { display: none; margin-top: 8px; padding: 10px; background: var(--aviso-bg); border: 1px dashed #e0b44a; border-radius: 10px; }
+  .decision .confirmar.visible { display: block; }
+  .decision .confirmar button.no { background: var(--tarjeta); color: var(--tinta); border: 1px solid var(--linea); margin-left: 6px; }
+  .solo-info { font-size: 12px; color: var(--suave); margin-top: 8px; }
+  #aviso { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1e2340; color: #fff; border: 1px solid #3a4272;
+           padding: 9px 16px; font-size: 13px; display: none; z-index: 10; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  #aviso.error { background: var(--error); }
+
+  /* Planta de boxes en pixel art */
+  #escena { shape-rendering: crispEdges; }
+  #escena text { font-family: Consolas, "Courier New", monospace; font-weight: 700; }
+  .pod { cursor: pointer; outline: none; }
+  .pod:hover .placa, .pod:focus-visible .placa { fill: #fff3b0; }
+  .pod:focus-visible .muro { stroke: var(--azul); stroke-width: 4; }
+  .salta { animation: saludo 1s steps(2) infinite; }
+  @keyframes saludo { 50% { transform: translateY(-4px); } }
+  .atajos { text-align: center; font-size: 12px; color: var(--suave); margin: 6px 0 0; }
+  .atajos kbd { font: inherit; font-weight: 700; border: 1px solid var(--linea); border-radius: 6px; padding: 0 5px; background: var(--tarjeta); }
+  body.atenuada header .acciones button:not(#btn-atenuada) { display: none; }
+  body.atenuada aside, body.atenuada .atajos { display: none; }
+  body.atenuada main { padding: 0 24px; }
+  body.atenuada #escena { max-height: calc(100vh - 76px); }
+
+  /* Vistas del registro (causas, pedidos, calendario) */
+  .vista { position: fixed; inset: 0; background: rgba(10,13,32,.6); z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .vista[hidden] { display: none; }
+  .vista-caja { background: var(--tarjeta); color: var(--tinta); border: 1px solid var(--linea); border-radius: 18px; width: min(1000px, 100%);
+                max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 24px 70px rgba(0,0,0,.4); }
+  .vista-cab { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--linea); flex-wrap: wrap; }
+  .vista-cab h2 { margin: 0; font-size: 17px; }
+  .pestanas { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+  .pestanas button, #cerrar-vista, .cal-cab button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--linea);
+                                                    background: var(--tarjeta); color: inherit; cursor: pointer; }
+  .pestanas button.act { background: var(--azul); border-color: var(--azul); color: #fff; }
+  #vista-cuerpo { padding: 16px 18px; overflow: auto; }
+  .tabla-ancha { overflow-x: auto; }
+  table.datos { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 520px; }
+  .datos th { text-align: left; color: var(--suave); font-size: 11px; letter-spacing: .8px; text-transform: uppercase; padding: 6px 10px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+  .datos td { padding: 8px 10px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+  .datos tr.con-alerta td { background: rgba(245,158,11,.12); }
+  details.empresa { border: 1px solid var(--linea); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+  details.empresa summary { cursor: pointer; padding: 10px 14px; font-weight: 700; background: var(--hover); }
+  details.empresa summary span { font-weight: 400; color: var(--suave); }
+  .etq { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .cal-cab { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cal-cab h3 { margin: 0; font-size: 16px; flex: 1; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal .dow { font-size: 11px; color: var(--suave); text-align: center; text-transform: uppercase; letter-spacing: .8px; padding: 4px 0; }
+  .cal .dia { min-height: 84px; border: 1px solid var(--linea); border-radius: 10px; padding: 4px 6px; font-size: 11px; overflow: hidden; }
+  .cal .dia.fuera { opacity: .35; } .cal .dia.pasado { opacity: .6; }
+  .cal .dia.hoy { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
+  .cal .num { font-weight: 700; font-size: 12px; color: var(--suave); }
+  .cal .aud { display: block; margin-top: 3px; background: rgba(79,107,237,.18); border-radius: 6px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (prefers-reduced-motion: reduce) { .salta { animation: none; } }
+  @media (max-width: 960px) { main { flex-direction: column; } #oficina, aside { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Oficina · Gestión de causas</h1>
+  <span class="meta" id="meta">Cargando…</span>
+  <div class="acciones">
+    <button id="btn-registro" type="button">📋 Registro</button>
+    <button id="btn-oscuro" type="button" title="Tecla D">🌙 Modo oscuro</button>
+    <button id="btn-atenuada" type="button" title="Tecla V">🖥 Vista atenuada</button>
+    <button id="refrescar" type="button">Actualizar</button>
+  </div>
+</header>
+<main>
+  <section id="oficina" aria-label="Oficina"><svg id="escena" viewBox="0 0 900 600" role="group" aria-label="Planta de la oficina, un box por agente"></svg></section>
+  <aside>
+    <div class="tarjeta"><h2>Estado de la oficina</h2><div id="lista"></div></div>
+    <div class="tarjeta" id="detalle" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></div>
+  </aside>
+</main>
+<p class="atajos"><kbd>1</kbd>–<kbd>7</kbd> personajes · <kbd>D</kbd> modo oscuro · <kbd>V</kbd> vista atenuada · <kbd>Esc</kbd> cerrar</p>
+<div id="vista" class="vista" hidden role="dialog" aria-modal="true" aria-labelledby="vista-titulo">
+  <div class="vista-caja">
+    <div class="vista-cab"><h2 id="vista-titulo">Registro de causas</h2><div class="pestanas" id="pestanas" role="tablist"></div>
+      <button id="cerrar-vista" type="button" aria-label="Cerrar">✕ Cerrar</button></div>
+    <div id="vista-cuerpo"></div>
+  </div>
+</div>
+<div id="aviso" role="status"></div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN_OFICINA__";
+let estado = null;
+let seleccion = null;   // clave del personaje, o "decisiones"
+
+// ---- Pixel art: busto de 12x12 definido por texto --------------------------
+// H pelo, S piel, C camisa, K ojo
+const SPRITE = [
+  "....HHHH....",
+  "...HHHHHH...",
+  "..HHHHHHHH..",
+  "..HSSSSSSH..",
+  "..SSKSSKSS..",
+  "..SSSSSSSS..",
+  "...SSSSSS...",
+  "..CCCCCCCC..",
+  ".CCCCCCCCCC.",
+  "CCCCCCCCCCCC",
+  "CCCCCCCCCCCC",
+  "SSCCCCCCCCSS",
+];
+const PALETAS = {
+  calendario:  { H: "#3b2f2f", S: "#f2c9a0", C: "#2563eb", K: "#111827" },
+  smu:         { H: "#a0522d", S: "#e8b98d", C: "#16a34a", K: "#111827" },
+  goteo:       { H: "#111827", S: "#c68642", C: "#9333ea", K: "#111827" },
+  agenda:      { H: "#f59e0b", S: "#f2c9a0", C: "#db2777", K: "#111827" },
+  seguimiento: { H: "#6b7280", S: "#e8b98d", C: "#ea580c", K: "#111827" },
+  post_audiencia: { H: "#4b3621", S: "#e8b98d", C: "#7c3aed", K: "#111827" },
+  incidentes:  { H: "#374151", S: "#c68642", C: "#dc2626", K: "#111827" },
+  decisiones:  { H: "#1f2937", S: "#f2c9a0", C: "#0f766e", K: "#111827" },
+};
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...hijos) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  hijos.flat().forEach(h => { if (h) e.append(h); });
+  return e;
+}
+const rect = (x, y, width, height, fill, extra) => sv("rect", { x, y, width, height, fill, ...extra });
+function texto(x, y, tam, contenido, fill) {
+  const t = sv("text", { x, y, "font-size": tam, fill, "text-anchor": "middle" });
+  t.textContent = contenido;
+  return t;
+}
+function figura(clave, x, y, px) {
+  const pal = PALETAS[clave] || PALETAS.decisiones;
+  return SPRITE.flatMap((fila, j) => [...fila].map((ch, i) => pal[ch] ? rect(x + i * px, y + j * px, px + .5, px + .5, pal[ch]) : null));
+}
+
+// ---- Utilidades -----------------------------------------------------------
+function el(tag, props, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  hijos.flat().forEach(h => { if (h != null) e.append(h.nodeType ? h : document.createTextNode(String(h))); });
+  return e;
+}
+function aviso(texto, esError) {
+  const a = document.getElementById("aviso");
+  a.textContent = texto; a.className = esError ? "error" : ""; a.style.display = "block";
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.style.display = "none"; }, 4000);
+}
+function hora(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+}
+
+// ---- Planta de la oficina: un box por agente ------------------------------
+const ANCHO_BOX = 210, BOX_X = 30, BOX_FILAS = [46, 374];
+function oscuro() { return document.body.classList.contains("oscuro") || document.body.classList.contains("atenuada"); }
+function tema() {
+  return oscuro()
+    ? { piso: "#3a3348", tabla: "#453c55", techo: "#1a1d30", vidrio: "#27386b", muro: "#4a5270", tope: "#8590ad", base: "#333a52", trama: "#414864", alfombra: "#2b2f47", sel: "#4a5390", yo: "#234744" }
+    : { piso: "#b9a27f", tabla: "#c4ae8a", techo: "#3b4266", vidrio: "#8fc7ff", muro: "#9aa8bd", tope: "#d5dde8", base: "#6b778c", trama: "#8d9bb1", alfombra: "#565d7e", sel: "#7d86b8", yo: "#3f6f6a" };
+}
+const VERDE = "#22c55e", AMBAR = "#f59e0b", ROJO = "#e5484d", GRIS = "#98a0bd";
+
+// Objetos propios de cada puesto; (x, y) es la esquina del box. `muro` va detrás, `mesa` sobre el escritorio.
+const COSAS = {
+  calendario: (x, y) => ({ muro: [rect(x + 18, y + 36, 44, 40, "#fff"), rect(x + 18, y + 36, 44, 10, "#e5484d"),
+    ...[0, 1, 2, 3].flatMap(i => [0, 1, 2].map(j => rect(x + 23 + i * 9, y + 51 + j * 8, 5, 4, i === 2 && j === 1 ? "#2563eb" : "#9ca3af")))], mesa: [] }),
+  smu: (x, y) => ({ muro: [rect(x + 150, y + 44, 34, 24, "#fff"), rect(x + 153, y + 47, 28, 3, "#94a3b8"), rect(x + 163, y + 55, 8, 8, "#e5484d")],
+    mesa: [rect(x + 16, y + 116, 42, 6, "#475569"), rect(x + 20, y + 108, 34, 8, "#fff"), rect(x + 16, y + 104, 42, 4, "#475569"), rect(x + 22, y + 101, 30, 3, "#fde68a")] }),
+  goteo: (x, y) => ({ muro: [rect(x + 140, y + 56, 52, 4, "#5b3b24"),
+    ...["#9333ea", "#2563eb", "#16a34a", "#ea580c", "#dc2626"].map((c, i) => rect(x + 143 + i * 10, y + 36, 8, 20, c))],
+    mesa: ["#fbbf24", "#60a5fa", "#f87171", "#34d399", "#fbbf24"].map((c, i) => rect(x + 18 + (i % 2) * 4, y + 116 - i * 7, 38, 6, c)) }),
+  agenda: (x, y) => ({ muro: [rect(x + 22, y + 40, 26, 26, "#fde68a"), rect(x + 54, y + 46, 26, 26, "#fbcfe8")],
+    mesa: [rect(x + 20, y + 108, 30, 14, "#fff"), rect(x + 24, y + 111, 22, 2, "#64748b"), rect(x + 24, y + 115, 18, 2, "#64748b"),
+      rect(x + 56, y + 110, 12, 13, "#fff"), rect(x + 68, y + 113, 4, 6, "#fff"), rect(x + 59, y + 102, 3, 6, "#cbd5e1")] }),
+  seguimiento: (x, y) => ({ muro: [rect(x + 154, y + 38, 32, 32, "#111827"), rect(x + 158, y + 42, 24, 24, "#fff"), rect(x + 169, y + 46, 3, 10, "#111"), rect(x + 169, y + 54, 9, 3, "#111")],
+    mesa: [rect(x + 22, y + 110, 34, 13, "#111827"), rect(x + 22, y + 102, 34, 6, "#1f2937"), rect(x + 26, y + 113, 5, 4, "#94a3b8"), rect(x + 36, y + 113, 5, 4, "#94a3b8")] }),
+  post_audiencia: (x, y) => ({ muro: [rect(x + 148, y + 36, 42, 34, "#8a5a37"), rect(x + 152, y + 40, 34, 26, "#fdf6e3"), rect(x + 158, y + 46, 22, 3, "#64748b"), rect(x + 158, y + 53, 22, 3, "#64748b"), rect(x + 168, y + 59, 8, 5, "#e5484d")],
+    mesa: [rect(x + 30, y + 96, 12, 18, "#111827"), rect(x + 34, y + 114, 4, 8, "#64748b"), rect(x + 26, y + 121, 20, 4, "#64748b")] }),
+  incidentes: (x, y) => ({ muro: [rect(x + 148, y + 38, 44, 36, "#b08968"), rect(x + 155, y + 44, 4, 24, "#475569"), rect(x + 151, y + 44, 12, 6, "#475569"), rect(x + 170, y + 44, 5, 24, "#f59e0b"), rect(x + 168, y + 62, 9, 8, "#475569")],
+    mesa: [rect(x + 18, y + 108, 40, 17, "#dc2626"), rect(x + 28, y + 101, 20, 4, "#374151"), rect(x + 28, y + 105, 4, 3, "#374151"), rect(x + 44, y + 105, 4, 3, "#374151"), rect(x + 34, y + 113, 8, 4, "#fde68a")] }),
+  decisiones: (x, y) => ({ muro: [rect(x + 148, y + 38, 44, 34, "#fbbf24"), rect(x + 152, y + 42, 36, 26, "#fff"), rect(x + 164, y + 47, 12, 12, "#fbbf24"), rect(x + 167, y + 59, 6, 6, "#e5484d")],
+    mesa: [rect(x + 24, y + 92, 28, 12, "#fbbf24"), rect(x + 36, y + 104, 4, 18, "#475569"), rect(x + 28, y + 121, 20, 4, "#475569")] }),
+};
+
+function activable(g, accion) {
+  g.addEventListener("click", accion);
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); accion(); } });
+  return g;
+}
+function box(p, x, y, T) {
+  const W = ANCHO_BOX, ei = infoEstado(p), sel = seleccion === p.clave, cx = x + W / 2;
+  const levanta = p.pendientes > 0;
+  const cosas = (COSAS[p.clave] || COSAS.decisiones)(x, y);
+  const color = (PALETAS[p.clave] || PALETAS.decisiones);
+  const g = sv("g", { class: "pod", tabindex: 0, role: "button", "aria-label": `${p.nombre}: ${p.rol}. ${ei.t}` });
+  activable(g, () => { seleccion = p.clave; render(); });
+
+  g.append(rect(x, y + 92, W, 118, sel ? T.sel : p.clave === "decisiones" ? T.yo : T.alfombra));
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++)
+    if ((i + j) % 2) g.append(rect(x + i * 16 + 6, y + 96 + j * 16, 4, 4, "#ffffff", { opacity: ".08" }));
+  g.append(rect(x, y, W, 92, T.muro, { class: "muro" }), rect(x, y, W, 7, T.tope), rect(x, y + 86, W, 6, T.base));
+  for (let i = 14; i < W; i += 14) g.append(rect(x + i, y + 9, 2, 75, T.trama));
+  const anchoPlaca = Math.max(74, p.nombre.length * 7 + 14);
+  g.append(rect(cx - anchoPlaca / 2, y + 10, anchoPlaca, 19, "#c9a227", { class: "placa" }), texto(cx, y + 24, 12, p.nombre, "#2b2108"));
+  g.append(...cosas.muro);
+
+  g.append(rect(x + 82, y + 68, 46, 54, "#23263a"), rect(x + 88, y + 62, 34, 8, "#23263a"));          // silla
+  g.append(sv("g", { class: levanta ? "salta" : "" }, figura(p.clave, x + 75, y + 66, 5),
+    levanta ? [rect(x + 137, y + 78, 10, 34, color.C), rect(x + 137, y + 68, 10, 10, color.S)] : null));
+  g.append(rect(x + 10, y + 123, W - 20, 16, "#c89364"), rect(x + 10, y + 139, W - 20, 22, "#8a5a37"),  // escritorio
+    rect(x + 20, y + 161, 10, 18, "#5b3b24"), rect(x + W - 30, y + 161, 10, 18, "#5b3b24"));
+  g.append(rect(x + 78, y + 127, 54, 9, "#2d3142"), rect(x + 138, y + 128, 9, 8, "#2d3142"));          // teclado y mouse
+  g.append(rect(x + 152, y + 90, 44, 31, "#111827"), rect(x + 156, y + 94, 36, 23, ei.col),            // monitor
+    rect(x + 170, y + 121, 8, 6, "#111827"), rect(x + 162, y + 126, 24, 4, "#111827"),
+    rect(x + 160, y + 99, 24, 3, "#fff", { opacity: ".6" }), rect(x + 160, y + 106, 16, 3, "#fff", { opacity: ".6" }));
+  g.append(...cosas.mesa);
+
+  const globo = p.estado === "error" ? "¡Error!" : p.pendientes > 0 ? `${p.pendientes} pendiente${p.pendientes === 1 ? "" : "s"}` : "";
+  if (globo) {
+    const w = globo.length * 7 + 16;
+    g.append(rect(cx - w / 2 - 2, y + 36, w + 4, 22, "#111"), rect(cx - w / 2, y + 38, w, 18, p.estado === "error" ? "#ffd5d5" : "#fff"),
+      texto(cx, y + 51, 12, globo, "#111"), rect(cx - 4, y + 58, 8, 5, "#111"));
+  }
+  return g;
+}
+// Mamparas: se dibujan encima de los boxes y las comparten los vecinos.
+function mamparas(y, T) {
+  const piezas = [];
+  for (let i = 0; i <= 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX - 7;
+    piezas.push(rect(x, y - 6, 14, 214, T.base), rect(x, y - 6, 14, 8, T.tope), rect(x + 2, y + 2, 4, 206, T.muro));
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX;
+    for (const bx of [x + 7, x + 158]) piezas.push(rect(bx, y + 184, 45, 8, T.tope), rect(bx, y + 192, 45, 18, T.trama));
+  }
+  return sv("g", { "pointer-events": "none" }, piezas);
+}
+function planta(x, y) {
+  return [rect(x, y + 22, 24, 22, "#a0522d"), rect(x - 3, y + 18, 30, 6, "#c46a3c"), rect(x + 2, y, 20, 18, "#2f855a"),
+    rect(x - 6, y + 6, 12, 10, "#38a169"), rect(x + 18, y + 4, 12, 12, "#38a169")];
+}
+// Pasillo central: el archivo abre el registro de causas.
+function pasillo() {
+  const n = estado.causas.length, rotulo = `ARCHIVO · ${n} causa${n === 1 ? "" : "s"}`;
+  const archivo = sv("g", { class: "pod", tabindex: 0, role: "button", "aria-label": "Registro de causas: ver causas, pedidos y calendario" });
+  activable(archivo, () => abrirVista("causas"));
+  for (let i = 0; i < 5; i++) {
+    const x = 330 + i * 48;
+    archivo.append(rect(x, 268, 46, 72, "#64748b"), ...[272, 295, 318].map(y => rect(x + 4, y, 38, 18, "#94a3b8")),
+      ...[279, 302, 325].map(y => rect(x + 16, y, 14, 4, "#1f2937")));
+  }
+  archivo.append(rect(360, 336, 180, 20, "#c9a227", { class: "placa" }), texto(450, 350, 13, rotulo, "#2b2108"));
+  return [archivo, ...planta(52, 282), ...planta(822, 282), ...planta(280, 292), ...planta(596, 292),
+    rect(150, 270, 30, 30, "#7dd3fc"), rect(146, 300, 38, 44, "#e2e8f0"), rect(154, 310, 8, 8, "#2563eb"), rect(168, 310, 8, 8, "#dc2626"),
+    rect(700, 296, 70, 44, "#475569"), rect(706, 284, 58, 14, "#e2e8f0"), rect(712, 306, 46, 8, "#111827")];
+}
+
+function infoEstado(p) {            // texto y color del chip de estado de un personaje
+  if (p.estado === "error") return { t: "ERROR", c: "error", col: ROJO };
+  if (p.pendientes > 0) return { t: "ESPERA TU DECISIÓN", c: "alerta", col: AMBAR };
+  if (p.estado === "ok") return { t: "LISTO", c: "ok", col: VERDE };
+  if (p.estado === "no_aplica") return { t: "NO APLICA HOY", c: "gris", col: GRIS };
+  return { t: "SIN DATOS", c: "gris", col: GRIS };
+}
+function personajesConDecisiones() {
+  const total = estado.decisiones.filter(d => d.accionable).length;
+  const dec = { clave: "decisiones", nombre: "Tus decisiones", rol: total ? `${total} pendiente${total === 1 ? "" : "s"}` : "Nada pendiente",
+                estado: total ? "ok" : "ok", pendientes: total };
+  return [...estado.personajes, dec];
+}
+function renderEscena() {
+  const svg = document.getElementById("escena");
+  const enfocado = svg.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+  const T = tema();
+  svg.replaceChildren(rect(0, 0, 900, 600, T.piso));
+  for (let y = 0; y < 600; y += 24) for (let x = y % 48 ? -48 : 0; x < 900; x += 96) svg.append(rect(x, y, 94, 22, T.tabla));
+  svg.append(rect(0, 0, 900, 30, T.techo));
+  for (const x of [90, 300, 510, 720]) svg.append(rect(x, 4, 90, 22, T.vidrio), rect(x + 43, 4, 4, 22, T.techo));
+  personajesConDecisiones().forEach((p, i) => svg.append(box(p, BOX_X + (i % 4) * ANCHO_BOX, BOX_FILAS[Math.floor(i / 4)], T)));
+  svg.append(...BOX_FILAS.map(y => mamparas(y, T)), ...pasillo());
+  if (enfocado) { const g = [...svg.querySelectorAll(".pod")].find(e => e.getAttribute("aria-label") === enfocado); if (g) g.focus(); }
+}
+function renderLista() {
+  const lista = document.getElementById("lista");
+  lista.replaceChildren();
+  personajesConDecisiones().forEach(p => {
+    const ei = infoEstado(p);
+    lista.append(el("button", { type: "button", class: "fila" + (seleccion === p.clave ? " sel" : ""), onclick: () => { seleccion = p.clave; render(); } },
+      el("span", { class: "punto", style: `background:${ei.col}` }), el("span", { class: "nombre", text: p.nombre }),
+      el("span", { class: "chip-estado c-" + ei.c, text: p.clave === "decisiones" && !p.pendientes ? "AL DÍA" : ei.t })));
+  });
+}
+function render() {
+  renderEscena();
+  renderLista();
+  const c = estado.corrida;
+  document.getElementById("meta").textContent = c
+    ? `Última corrida: ${hora(c.generado_en)} (${c.corrida === "manana" ? "mañana" : "resto del día"}) · ${estado.causas.length} causas activas`
+    : "Aún no hay una corrida guardada: los reportes aparecerán después de la próxima corrida.";
+  renderPanel();
+  if (vista) renderVista();
+}
+
+// ---- Panel lateral --------------------------------------------------------
+function renderPanel() {
+  const panel = document.getElementById("detalle");
+  panel.replaceChildren();
+  if (!seleccion) { panel.append(el("p", { class: "vacio", text: "Haz clic en un personaje para ver su último reporte." })); return; }
+  if (seleccion === "decisiones") return renderDecisiones(panel);
+  const p = estado.personajes.find(x => x.clave === seleccion);
+  panel.append(el("h3", { text: p.nombre }), el("div", { class: "rol", text: p.rol }));
+  const r = p.reporte;
+  if (!r) { panel.append(el("p", { class: "vacio", text: "Sin reporte todavía." })); return; }
+  panel.append(el("div", { class: "nota", text: "Corrida: " + hora(estado.corrida && estado.corrida.generado_en) }));
+  if (r.error) { panel.append(el("p", { class: "estado-error", text: "❌ Error: " + r.error })); return; }
+  if (!r.titular) {
+    panel.append(el("p", { text: r.resultado || r.resultado_crudo || "Sin novedades." })); return;
+  }
+  panel.append(el("p", { class: "estado-ok", text: "✅ " + r.titular }));
+  if ((r.metricas || []).length) panel.append(el("div", {}, r.metricas.map(m => el("span", { class: "chip", text: `${m.valor} ${m.etiqueta}` }))));
+  (r.items || []).forEach(it => {
+    const caratula = (estado.causas.find(c => c.rit === it.rit) || {}).caratula || it.titulo || "";
+    panel.append(el("div", { class: "bloque" },
+      el("b", { text: it.rit || "" }), caratula ? ` "${caratula}"` : "", it.etiqueta ? el("span", { class: "chip", text: it.etiqueta }) : null,
+      el("div", { class: "det", text: it.detalle || "" })));
+  });
+  (r.notas || []).forEach(n => panel.append(el("div", { class: "nota", text: "• " + n })));
+  const mias = estado.decisiones.filter(d => d.origen === p.clave && d.accionable);
+  if (mias.length) panel.append(el("div", { class: "solo-info", text: `${mias.length} decisión(es) tuya(s) de este personaje en «Tus decisiones».` }));
+}
+
+function renderDecisiones(panel) {
+  panel.append(el("h3", { text: "Tus decisiones" }),
+    el("div", { class: "rol", text: "Lo que requiere algo de tu parte" }));
+  if (!estado.decisiones.length) { panel.append(el("p", { class: "estado-ok", text: "✅ Nada pendiente de tu parte" })); return; }
+  estado.decisiones.forEach(d => panel.append(tarjetaDecision(d)));
+}
+function tarjetaDecision(d) {
+  const tarjeta = el("div", { class: "decision " + (d.urgencia || "media") },
+    el("b", { text: d.rit || (d.tipo === "pedido" ? "Pedido sin RIT registrado" : "") }), d.caratula ? ` "${d.caratula}"` : "", el("div", { text: d.que }),
+    (d.detalle || []).map(t => el("div", { class: "nota", text: t })),
+    el("div", { class: "origen", text: d.accionable ? "" : "Solo informativo — se resuelve fuera de la oficina" }));
+  if (!d.accionable) return tarjeta;
+  if (d.tipo === "audiencia") return tarjetaAudiencia(d, tarjeta);
+  if (d.tipo === "novedad") return tarjetaNovedad(d, tarjeta);
+  if (d.tipo === "insistencia") return tarjetaInsistencia(d, tarjeta);
+  const etiqueta = d.tipo === "cierre" ? "Confirmar cierre" : "Marcar pedido como cerrado";
+  const pregunta = d.tipo === "cierre" ? `¿Confirmar el cierre de la causa ${d.rit}?` : `¿Marcar como cerrado este pedido${d.rit ? " de " + d.rit : ""}?`;
+  const caja = el("div", { class: "confirmar" }, pregunta, el("br"));
+  const si = el("button", { type: "button", text: "Sí, confirmar", onclick: () => ejecutar(d, si, no) });
+  const no = el("button", { type: "button", class: "no", text: "Cancelar", onclick: () => { caja.classList.remove("visible"); boton.style.display = ""; } });
+  const boton = el("button", { type: "button", text: etiqueta, onclick: () => { caja.classList.add("visible"); boton.style.display = "none"; } });
+  caja.append(si, no);
+  tarjeta.append(boton, caja);
+  return tarjeta;
+}
+function tarjetaAudiencia(d, tarjeta) {
+  const fecha = el("input", { type: "date", style: "display:none;margin:6px 6px 0 0;font:inherit;padding:5px;" });
+  const nota = el("input", { type: "text", placeholder: "Nota (opcional)", style: "display:block;width:95%;margin-top:6px;font:inherit;padding:6px;" });
+  const botones = el("div", {});
+  let elegido = null;
+  const enviar = async () => {
+    if (elegido === "reprogramada" && !fecha.value) { aviso("Indica la nueva fecha de la audiencia.", true); return; }
+    try {
+      const r = await fetch("/api/responder-audiencia", { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN },
+        body: JSON.stringify({ rit: d.rit, fecha: d.fecha, resultado: elegido, nueva_fecha: fecha.value || null, nota: nota.value }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      estado = j.estado; aviso(`Listo: audiencia de ${d.rit} registrada`); render();
+    } catch (e) { aviso("No se pudo: " + e.message, true); }
+  };
+  const confirmar = el("button", { type: "button", style: "display:none;margin-top:6px;", text: "Guardar respuesta", onclick: enviar });
+  Object.entries(d.opciones || {}).forEach(([clave, texto]) => {
+    botones.append(el("button", { type: "button", style: "margin:6px 6px 0 0;", text: texto.split(" (")[0], onclick: () => {
+      elegido = clave; fecha.style.display = clave === "reprogramada" ? "inline-block" : "none"; confirmar.style.display = "inline-block";
+      confirmar.textContent = "Guardar: " + texto.split(" (")[0];
+    } }));
+  });
+  tarjeta.append(botones, fecha, nota, confirmar);
+  return tarjeta;
+}
+function tarjetaNovedad(d, tarjeta) {
+  const nota = el("input", { type: "text", placeholder: "Nota (opcional)", style: "display:block;width:95%;margin-top:6px;font:inherit;padding:6px;" });
+  let elegido = null;
+  const confirmar = el("button", { type: "button", style: "display:none;margin-top:6px;", onclick: async () => {
+    confirmar.disabled = true;
+    try {
+      const r = await fetch("/api/responder-causa", { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN },
+        body: JSON.stringify({ rit: d.rit, respuesta: elegido, nota: nota.value }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      estado = j.estado; aviso(`Listo: novedad de ${d.rit} registrada`); render();
+    } catch (e) { aviso("No se pudo: " + e.message, true); confirmar.disabled = false; }
+  } });
+  const botones = el("div", {}, Object.entries(d.opciones || {}).map(([clave, texto]) =>
+    el("button", { type: "button", style: "margin:6px 6px 0 0;", text: texto.split(" (")[0], onclick: () => {
+      elegido = clave; confirmar.style.display = "inline-block"; confirmar.textContent = "Guardar: " + texto;
+    } })));
+  tarjeta.append(botones, nota, confirmar);
+  return tarjeta;
+}
+function tarjetaInsistencia(d, tarjeta) {
+  const dias = el("select", { style: "margin:6px 6px 0 0;font:inherit;padding:5px;" },
+    [1, 2, 3, 5].map(n => el("option", { value: String(n), text: `${n} día${n > 1 ? "s" : ""} hábil${n > 1 ? "es" : ""}` })));
+  dias.value = "2";
+  const enviar = async (accion, msg, botones) => {
+    botones.forEach(b => b.disabled = true);
+    try {
+      const r = await fetch("/api/resolver-insistencia", { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN },
+        body: JSON.stringify({ thread_id: d.thread_id, accion, dias: Number(dias.value) }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      estado = j.estado; aviso(msg); render();
+    } catch (e) { aviso("No se pudo: " + e.message, true); botones.forEach(b => b.disabled = false); }
+  };
+  const ya = el("button", { type: "button", style: "margin:6px 6px 0 0;", text: "Ya insistí", onclick: () => enviar("insistido", `Listo: insistencia de ${d.rit || "pedido"} marcada como hecha`, [ya, pos]) });
+  const pos = el("button", { type: "button", style: "margin:6px 6px 0 0;", text: "Posponer", onclick: () => enviar("posponer", `Listo: insistencia de ${d.rit || "pedido"} pospuesta`, [ya, pos]) });
+  tarjeta.append(ya, pos, dias);
+  return tarjeta;
+}
+async function ejecutar(d, si, no) {
+  si.disabled = no.disabled = true;
+  const ruta = d.tipo === "cierre" ? "/api/confirmar-cierre" : "/api/cerrar-pedido";
+  const cuerpo = d.tipo === "cierre" ? { rit: d.rit } : { thread_id: d.thread_id };
+  try {
+    const r = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json", "X-Token-Oficina": TOKEN }, body: JSON.stringify(cuerpo) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    estado = j.estado; aviso("Listo: " + (d.tipo === "cierre" ? `causa ${d.rit} cerrada` : "pedido cerrado")); render();
+  } catch (e) { aviso("No se pudo: " + e.message, true); si.disabled = no.disabled = false; }
+}
+
+// ---- Vistas del registro: causas por empresa, pedidos abiertos, calendario ----
+let vista = null, mes = null, ultimoFoco = null;
+const COLOR_FASE = {
+  "Recien registrada": ["#92400e", "#fef3c7"], "Demanda guardada, en curso": ["#075985", "#e0f2fe"],
+  "Ofrecimiento enviado a Roman": ["#6d28d9", "#ede9fe"], "Acuerdo pendiente de pago": ["#9a3412", "#ffedd5"],
+  "Pago recibido, pendiente confirmar cierre": ["#0f766e", "#ccfbf1"], "Minuta generada": ["#065f46", "#d1fae5"],
+};
+function etq(texto, fg, bg) { return el("span", { class: "etq", style: `color:${fg};background:${bg}`, text: texto }); }
+function mencion(rit, caratula) { return [el("b", { text: rit || "Sin RIT" }), caratula ? el("div", { class: "nota", text: caratula }) : null]; }
+function abrirVista(v) {
+  ultimoFoco = document.activeElement;
+  vista = v;
+  if (!mes) { const [a, m] = estado.hoy.split("-").map(Number); mes = { a, m: m - 1 }; }
+  document.getElementById("vista").hidden = false;
+  renderVista();
+  document.getElementById("cerrar-vista").focus();
+}
+function cerrarVista() {
+  vista = null; document.getElementById("vista").hidden = true;
+  if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+}
+function renderVista() {
+  const tabs = [["causas", `Causas por empresa (${estado.causas.length})`], ["pedidos", `Pedidos abiertos (${estado.pedidos.length})`],
+                ["calendario", `Calendario de audiencias (${estado.audiencias.length})`]];
+  const pest = document.getElementById("pestanas");
+  pest.replaceChildren(...tabs.map(([k, t]) => el("button", { type: "button", role: "tab", class: vista === k ? "act" : "", "aria-selected": String(vista === k),
+                                                                onclick: () => { vista = k; renderVista(); } }, t)));
+  const cuerpo = document.getElementById("vista-cuerpo");
+  cuerpo.replaceChildren(vista === "causas" ? vistaCausas() : vista === "pedidos" ? vistaPedidos() : vistaCalendario());
+}
+function vistaCausas() {
+  if (!estado.causas.length) return el("p", { class: "vacio", text: "Sin causas activas." });
+  const grupos = {};
+  estado.causas.forEach(c => (grupos[c.empresa || "Sin empresa"] ||= []).push(c));
+  return el("div", {}, Object.keys(grupos).sort().map(emp => {
+    const filas = grupos[emp].slice().sort((a, b) => (b.alerta - a.alerta) || a.rit.localeCompare(b.rit));
+    const n = filas.filter(c => c.alerta).length;
+    const det = el("details", { class: "empresa" },
+      el("summary", {}, emp, " ", el("span", { text: `(${filas.length} ${filas.length === 1 ? "causa" : "causas"})` }), n ? [" ", etq(`${n} con alerta`, "#92400e", "#fef3c7")] : null),
+      el("div", { class: "tabla-ancha" }, el("table", { class: "datos" },
+        el("tr", {}, ["RIT", "Demandante", "Fase", "Próximo evento", "Alerta"].map(h => el("th", { text: h }))),
+        filas.map(c => {
+          const [fg, bg] = COLOR_FASE[c.fase] || ["#4b5563", "#f3f4f6"];
+          return el("tr", { class: c.alerta ? "con-alerta" : "" },
+            el("td", {}, el("b", { text: c.rit })), el("td", { text: c.demandante }), el("td", {}, etq(c.fase, fg, bg)),
+            el("td", { text: c.evento_proximo || "—" }),
+            el("td", {}, c.alerta ? etq(`⚠ ${c.dias_sin_actualizar} días sin novedades`, "#92400e", "#fef3c7") : null));
+        }))));
+    if (n) det.open = true;
+    return det;
+  }));
+}
+function vistaPedidos() {
+  if (!estado.pedidos.length) return el("p", { class: "vacio", text: "Sin pedidos abiertos." });
+  return el("div", { class: "tabla-ancha" }, el("table", { class: "datos" },
+    el("tr", {}, ["Causa", "Tipo", "Destinatario", "Sin respuesta", "Falta", "Aviso"].map(h => el("th", { text: h }))),
+    estado.pedidos.map(p => el("tr", {},
+      el("td", {}, mencion(p.rit, p.caratula)), el("td", { text: p.tipo }), el("td", { text: p.destinatario }),
+      el("td", { text: p.dias_habiles != null ? `${p.dias_habiles} días hábiles` : "—" }),
+      el("td", { text: (p.faltan || []).length ? p.faltan.join(", ") : "—" }),
+      el("td", {}, p.estado === "gestion_manual" ? etq("gestión manual", "#991b1b", "#fee2e2")
+        : p.n_avisos >= 1 ? etq(`${p.n_avisos}º aviso`, "#92400e", "#fef3c7") : etq("sin avisos", "#4b5563", "#f3f4f6"))))));
+}
+function vistaCalendario() {
+  const pad = n => String(n).padStart(2, "0");
+  const nombreMes = new Date(mes.a, mes.m, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" });
+  const mover = d => { const f = new Date(mes.a, mes.m + d, 1); mes = { a: f.getFullYear(), m: f.getMonth() }; renderVista(); };
+  const porDia = {};
+  estado.audiencias.forEach(a => (porDia[a.fecha] ||= []).push(a));
+  const inicio = (new Date(mes.a, mes.m, 1).getDay() + 6) % 7;            // semana desde el lunes
+  const diasMes = new Date(mes.a, mes.m + 1, 0).getDate();
+  const total = Math.ceil((inicio + diasMes) / 7) * 7;
+  const celdas = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(d => el("div", { class: "dow", text: d }));
+  for (let i = 0; i < total; i++) {
+    const f = new Date(mes.a, mes.m, i - inicio + 1);
+    const clave = `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`;
+    const clases = ["dia", f.getMonth() !== mes.m ? "fuera" : "", clave === estado.hoy ? "hoy" : "", clave < estado.hoy ? "pasado" : ""].join(" ");
+    celdas.push(el("div", { class: clases }, el("div", { class: "num", text: String(f.getDate()) }),
+      (porDia[clave] || []).map(a => el("span", { class: "aud", title: `${a.rit} ${a.caratula}${a.tipo ? " — " + a.tipo : ""}`,
+                                                  text: `${a.rit}${a.tipo ? " · " + a.tipo : ""}` }))));
+  }
+  const sinFecha = estado.causas.filter(c => !estado.audiencias.some(a => a.rit === c.rit)).length;
+  return el("div", {},
+    el("div", { class: "cal-cab" }, el("button", { type: "button", "aria-label": "Mes anterior", onclick: () => mover(-1), text: "‹" }),
+      el("h3", { text: nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1) }), el("button", { type: "button", "aria-label": "Mes siguiente", onclick: () => mover(1), text: "›" })),
+    el("div", { class: "cal" }, celdas),
+    el("p", { class: "nota", text: `${sinFecha} causa(s) activa(s) sin audiencia con fecha (por ejemplo, con recurso en trámite).` }));
+}
+
+// ---- Modo oscuro, vista atenuada y atajos ---------------------------------
+function aplicarTema() { if (estado) renderEscena(); }
+function alternarOscuro() {
+  const on = document.body.classList.toggle("oscuro");
+  try { localStorage.setItem("oficina_oscuro", on ? "1" : "0"); } catch (e) {}
+  document.getElementById("btn-oscuro").textContent = on ? "☀️ Modo claro" : "🌙 Modo oscuro";
+  aplicarTema();
+}
+function alternarAtenuada() {
+  const on = document.body.classList.toggle("atenuada");
+  document.getElementById("btn-atenuada").textContent = on ? "✕ Salir (V / Esc)" : "🖥 Vista atenuada";
+  aplicarTema();
+}
+document.getElementById("btn-oscuro").addEventListener("click", alternarOscuro);
+document.getElementById("btn-atenuada").addEventListener("click", alternarAtenuada);
+document.getElementById("btn-registro").addEventListener("click", () => estado && abrirVista("causas"));
+document.getElementById("cerrar-vista").addEventListener("click", cerrarVista);
+document.getElementById("vista").addEventListener("click", e => { if (e.target.id === "vista") cerrarVista(); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (e.key === "Escape") {
+    if (vista) cerrarVista(); else if (document.body.classList.contains("atenuada")) alternarAtenuada();
+    return;
+  }
+  if (vista) return;                                           // con una vista abierta, solo Esc
+  const k = e.key.toLowerCase();
+  if (k === "d") alternarOscuro();
+  else if (k === "v") alternarAtenuada();
+  else if (/^[1-7]$/.test(k) && estado) { seleccion = estado.personajes[Number(k) - 1].clave; render(); }
+});
+try { if (localStorage.getItem("oficina_oscuro") === "1") { document.body.classList.add("oscuro"); document.getElementById("btn-oscuro").textContent = "☀️ Modo claro"; } } catch (e) {}
+
+async function cargar() {
+  try {
+    const r = await fetch("/api/estado"); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    estado = j; render();
+  } catch (e) { document.getElementById("meta").textContent = "No se pudo leer el estado: " + e.message; }
+}
+document.getElementById("refrescar").addEventListener("click", cargar);
+cargar();
+</script>
+</body>
+</html>

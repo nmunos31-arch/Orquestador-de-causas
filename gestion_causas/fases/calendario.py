@@ -96,7 +96,9 @@ def _agregar_fila_excel(rit: str, campos: dict, cuerpo_texto: str, acciones: lis
     el Excel."""
     if not cuadro_completo(campos):
         return False
-    from gestion_causas.fases.smu import RUTA_EXCEL_JUICIOS, _generar_resumen_narrativo, agregar_causa
+    from gestion_causas.fases.smu import (
+        RUTA_EXCEL_JUICIOS, _cuantia_sin_texto, _generar_resumen_narrativo, agregar_causa,
+    )
 
     deteccion = _generar_resumen_narrativo(campos, cuerpo_texto)
     if deteccion.get("error"):
@@ -108,7 +110,7 @@ def _agregar_fila_excel(rit: str, campos: dict, cuerpo_texto: str, acciones: lis
         return False
     datos_excel = {
         "juzgado": campos.get("tribunal", ""), "materia": campos.get("materia", ""),
-        "causa": rit, "cuantia": campos.get("cuantia", ""), "resumen": deteccion.get("resumen", ""),
+        "causa": rit, "cuantia": _cuantia_sin_texto(campos.get("cuantia", "")), "resumen": deteccion.get("resumen", ""),
     }
     try:
         agregar_causa(RUTA_EXCEL_JUICIOS, datos_excel)
@@ -161,7 +163,7 @@ def _procesar_evento(
 
     campos = extraer_campos_cuadro(mensaje_origen.get("cuerpo_texto", "")) if mensaje_origen else {}
     ceco = buscar_ceco_en_mensajes([mensaje_origen]) if mensaje_origen else None
-    apellido = campos.get("demandante", "").split()[-1].title() if campos.get("demandante") else rit
+    apellido = carpetas_mod.apellido_paterno(campos["demandante"]) if campos.get("demandante") else rit
 
     carpeta = None
     demanda_guardada = False
