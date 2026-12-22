@@ -62,19 +62,14 @@
            padding: 9px 16px; font-size: 13px; display: none; z-index: 10; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
   #aviso.error { background: var(--error); }
 
-  /* Escena isométrica */
+  /* Planta de boxes en pixel art */
+  #escena { shape-rendering: crispEdges; }
+  #escena text { font-family: Consolas, "Courier New", monospace; font-weight: 700; }
   .pod { cursor: pointer; outline: none; }
-  .pod:hover .pill-caja, .pod:focus-visible .pill-caja { stroke: var(--azul); stroke-width: 2.5; }
-  .pod .pill-caja { stroke: var(--linea); stroke-width: 1.5; }
-  .pod.sel .pill-caja { stroke: var(--azul); stroke-width: 3; }
-  .cable-pulso { stroke-dasharray: 7 17; animation: fluye 1.1s linear infinite; }
-  .cable-pulso.rapido { animation-duration: .6s; }
-  @keyframes fluye { to { stroke-dashoffset: -24; } }
-  .persona { transform-box: fill-box; transform-origin: 50% 100%; }
-  .persona.levanta { animation: saludo 1s ease-in-out infinite; }
-  @keyframes saludo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  .halo { animation: latido 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-  @keyframes latido { 0%,100% { opacity: .35; } 50% { opacity: .9; } }
+  .pod:hover .placa, .pod:focus-visible .placa { fill: #fff3b0; }
+  .pod:focus-visible .muro { stroke: var(--azul); stroke-width: 4; }
+  .salta { animation: saludo 1s steps(2) infinite; }
+  @keyframes saludo { 50% { transform: translateY(-4px); } }
   .atajos { text-align: center; font-size: 12px; color: var(--suave); margin: 6px 0 0; }
   .atajos kbd { font: inherit; font-weight: 700; border: 1px solid var(--linea); border-radius: 6px; padding: 0 5px; background: var(--tarjeta); }
   body.atenuada header .acciones button:not(#btn-atenuada) { display: none; }
@@ -112,8 +107,8 @@
   .cal .dia.hoy { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
   .cal .num { font-weight: 700; font-size: 12px; color: var(--suave); }
   .cal .aud { display: block; margin-top: 3px; background: rgba(79,107,237,.18); border-radius: 6px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (prefers-reduced-motion: reduce) { .cable-pulso, .persona.levanta, .halo { animation: none; } }
-  @media (max-width: 960px) { main { flex-direction: column; } aside { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .salta { animation: none; } }
+  @media (max-width: 960px) { main { flex-direction: column; } #oficina, aside { width: 100%; } }
 </style>
 </head>
 <body>
@@ -128,7 +123,7 @@
   </div>
 </header>
 <main>
-  <section id="oficina" aria-label="Oficina"><svg id="escena" viewBox="0 0 1100 640" role="group" aria-label="Plano isométrico de la oficina"></svg></section>
+  <section id="oficina" aria-label="Oficina"><svg id="escena" viewBox="0 0 900 600" role="group" aria-label="Planta de la oficina, un box por agente"></svg></section>
   <aside>
     <div class="tarjeta"><h2>Estado de la oficina</h2><div id="lista"></div></div>
     <div class="tarjeta" id="detalle" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></div>
@@ -150,8 +145,8 @@ const TOKEN = "__TOKEN_OFICINA__";
 let estado = null;
 let seleccion = null;   // clave del personaje, o "decisiones"
 
-// ---- Pixel art: sprite de 12x16 definido por texto ------------------------
-// H pelo, S piel, C camisa, P pantalón, B zapato, K ojo, M monitor-mano (papel)
+// ---- Pixel art: busto de 12x12 definido por texto --------------------------
+// H pelo, S piel, C camisa, K ojo
 const SPRITE = [
   "....HHHH....",
   "...HHHHHH...",
@@ -160,27 +155,21 @@ const SPRITE = [
   "..SSKSSKSS..",
   "..SSSSSSSS..",
   "...SSSSSS...",
-  "....SSSS....",
   "..CCCCCCCC..",
   ".CCCCCCCCCC.",
-  "SCCCCCCCCCCS",
-  "SCCCCCCCCCCS",
-  ".CCCCCCCCCC.",
-  "..PPPPPPPP..",
-  "..PPP..PPP..",
-  "..BBB..BBB..",
+  "CCCCCCCCCCCC",
+  "CCCCCCCCCCCC",
+  "SSCCCCCCCCSS",
 ];
-// Brazo izquierdo levantado: sustituye las filas 6-10 de los costados
-const BRAZO_ARRIBA = { "1,2": "S", "2,2": "S", "1,3": "S" };
 const PALETAS = {
-  calendario:  { H: "#3b2f2f", S: "#f2c9a0", C: "#2563eb", P: "#1f2937", B: "#111827", K: "#111827" },
-  smu:         { H: "#a0522d", S: "#e8b98d", C: "#16a34a", P: "#374151", B: "#111827", K: "#111827" },
-  goteo:       { H: "#111827", S: "#c68642", C: "#9333ea", P: "#1f2937", B: "#111827", K: "#111827" },
-  agenda:      { H: "#f59e0b", S: "#f2c9a0", C: "#db2777", P: "#374151", B: "#111827", K: "#111827" },
-  seguimiento: { H: "#6b7280", S: "#e8b98d", C: "#ea580c", P: "#1f2937", B: "#111827", K: "#111827" },
-  post_audiencia: { H: "#4b3621", S: "#e8b98d", C: "#7c3aed", P: "#1f2937", B: "#111827", K: "#111827" },
-  incidentes:  { H: "#374151", S: "#c68642", C: "#dc2626", P: "#1f2937", B: "#111827", K: "#111827" },
-  decisiones:  { H: "#1f2937", S: "#f2c9a0", C: "#0f766e", P: "#111827", B: "#111827", K: "#111827" },
+  calendario:  { H: "#3b2f2f", S: "#f2c9a0", C: "#2563eb", K: "#111827" },
+  smu:         { H: "#a0522d", S: "#e8b98d", C: "#16a34a", K: "#111827" },
+  goteo:       { H: "#111827", S: "#c68642", C: "#9333ea", K: "#111827" },
+  agenda:      { H: "#f59e0b", S: "#f2c9a0", C: "#db2777", K: "#111827" },
+  seguimiento: { H: "#6b7280", S: "#e8b98d", C: "#ea580c", K: "#111827" },
+  post_audiencia: { H: "#4b3621", S: "#e8b98d", C: "#7c3aed", K: "#111827" },
+  incidentes:  { H: "#374151", S: "#c68642", C: "#dc2626", K: "#111827" },
+  decisiones:  { H: "#1f2937", S: "#f2c9a0", C: "#0f766e", K: "#111827" },
 };
 const NS = "http://www.w3.org/2000/svg";
 function sv(tag, attrs, ...hijos) {
@@ -189,20 +178,15 @@ function sv(tag, attrs, ...hijos) {
   hijos.flat().forEach(h => { if (h) e.append(h); });
   return e;
 }
-// Figurita pixelada de pie: devuelve un <g> con su base en (0,0).
-function figura(clave, levantaMano, px) {
+const rect = (x, y, width, height, fill, extra) => sv("rect", { x, y, width, height, fill, ...extra });
+function texto(x, y, tam, contenido, fill) {
+  const t = sv("text", { x, y, "font-size": tam, fill, "text-anchor": "middle" });
+  t.textContent = contenido;
+  return t;
+}
+function figura(clave, x, y, px) {
   const pal = PALETAS[clave] || PALETAS.decisiones;
-  const g = sv("g", { transform: `translate(${-6 * px},${-16 * px})` });
-  SPRITE.forEach((fila, y) => {
-    [...fila].forEach((ch, x) => {
-      let c = ch;
-      if (levantaMano && x === 0 && y >= 10 && y <= 11) c = ".";
-      if (levantaMano && x === 0 && y >= 6 && y <= 9) c = "S";
-      if (c === "." || !pal[c]) return;
-      g.append(sv("rect", { x: x * px, y: y * px, width: px + 0.6, height: px + 0.6, fill: pal[c] }));
-    });
-  });
-  return g;
+  return SPRITE.flatMap((fila, j) => [...fila].map((ch, i) => pal[ch] ? rect(x + i * px, y + j * px, px + .5, px + .5, pal[ch]) : null));
 }
 
 // ---- Utilidades -----------------------------------------------------------
@@ -226,33 +210,111 @@ function hora(iso) {
   return isNaN(d) ? iso : d.toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
 }
 
-// ---- Escena isométrica ----------------------------------------------------
-const U = 30, OX = 550, OY = 305;                 // tamaño de baldosa y origen en pantalla
-const P = (gx, gy, z = 0) => [OX + (gx - gy) * U, OY + (gx + gy) * U / 2 - z];
-const pts = a => a.map(p => p.join(",")).join(" ");
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f))));
-  return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
-}
-// Caja isométrica; base en altura z0, alto h.
-function caja(gx, gy, w, d, z0, h, color, opts = {}) {
-  const t = z0 + h, st = opts.stroke ? { stroke: opts.stroke, "stroke-width": opts.sw || 2, "stroke-linejoin": "round" } : {};
-  const A = P(gx, gy, t), B = P(gx + w, gy, t), C = P(gx + w, gy + d, t), D = P(gx, gy + d, t);
-  const Cb = P(gx + w, gy + d, z0), Db = P(gx, gy + d, z0), Bb = P(gx + w, gy, z0);
-  return sv("g", {},
-    sv("polygon", { points: pts([D, C, Cb, Db]), fill: opts.izq || shade(color, .86), ...st }),
-    sv("polygon", { points: pts([B, C, Cb, Bb]), fill: shade(color, .7), ...st }),
-    sv("polygon", { points: pts([A, B, C, D]), fill: color, class: "top", ...st }));
-}
+// ---- Planta de la oficina: un box por agente ------------------------------
+const ANCHO_BOX = 210, BOX_X = 30, BOX_FILAS = [46, 374];
 function oscuro() { return document.body.classList.contains("oscuro") || document.body.classList.contains("atenuada"); }
 function tema() {
   return oscuro()
-    ? { losa: "#232a52", a: "#1f2547", b: "#1a1f3d", cable: "#343c6b", pill: "#1b2040", texto: "#e8ebff", sombra: "rgba(0,0,0,.4)" }
-    : { losa: "#e9edf8", a: "#eef1fb", b: "#e4e9f7", cable: "#cfd6ee", pill: "#ffffff", texto: "#1e2340", sombra: "rgba(30,35,64,.22)" };
+    ? { piso: "#3a3348", tabla: "#453c55", techo: "#1a1d30", vidrio: "#27386b", muro: "#4a5270", tope: "#8590ad", base: "#333a52", trama: "#414864", alfombra: "#2b2f47", sel: "#4a5390", yo: "#234744" }
+    : { piso: "#b9a27f", tabla: "#c4ae8a", techo: "#3b4266", vidrio: "#8fc7ff", muro: "#9aa8bd", tope: "#d5dde8", base: "#6b778c", trama: "#8d9bb1", alfombra: "#565d7e", sel: "#7d86b8", yo: "#3f6f6a" };
 }
-const COLORES = { calendario: "#7aa2f7", smu: "#6fd3a0", goteo: "#c39bf5", agenda: "#f59ac0", seguimiento: "#f6a96b", post_audiencia: "#a78bfa", incidentes: "#f87171", decisiones: "#5fd9cc" };
 const VERDE = "#22c55e", AMBAR = "#f59e0b", ROJO = "#e5484d", GRIS = "#98a0bd";
+
+// Objetos propios de cada puesto; (x, y) es la esquina del box. `muro` va detrás, `mesa` sobre el escritorio.
+const COSAS = {
+  calendario: (x, y) => ({ muro: [rect(x + 18, y + 36, 44, 40, "#fff"), rect(x + 18, y + 36, 44, 10, "#e5484d"),
+    ...[0, 1, 2, 3].flatMap(i => [0, 1, 2].map(j => rect(x + 23 + i * 9, y + 51 + j * 8, 5, 4, i === 2 && j === 1 ? "#2563eb" : "#9ca3af")))], mesa: [] }),
+  smu: (x, y) => ({ muro: [rect(x + 150, y + 44, 34, 24, "#fff"), rect(x + 153, y + 47, 28, 3, "#94a3b8"), rect(x + 163, y + 55, 8, 8, "#e5484d")],
+    mesa: [rect(x + 16, y + 116, 42, 6, "#475569"), rect(x + 20, y + 108, 34, 8, "#fff"), rect(x + 16, y + 104, 42, 4, "#475569"), rect(x + 22, y + 101, 30, 3, "#fde68a")] }),
+  goteo: (x, y) => ({ muro: [rect(x + 140, y + 56, 52, 4, "#5b3b24"),
+    ...["#9333ea", "#2563eb", "#16a34a", "#ea580c", "#dc2626"].map((c, i) => rect(x + 143 + i * 10, y + 36, 8, 20, c))],
+    mesa: ["#fbbf24", "#60a5fa", "#f87171", "#34d399", "#fbbf24"].map((c, i) => rect(x + 18 + (i % 2) * 4, y + 116 - i * 7, 38, 6, c)) }),
+  agenda: (x, y) => ({ muro: [rect(x + 22, y + 40, 26, 26, "#fde68a"), rect(x + 54, y + 46, 26, 26, "#fbcfe8")],
+    mesa: [rect(x + 20, y + 108, 30, 14, "#fff"), rect(x + 24, y + 111, 22, 2, "#64748b"), rect(x + 24, y + 115, 18, 2, "#64748b"),
+      rect(x + 56, y + 110, 12, 13, "#fff"), rect(x + 68, y + 113, 4, 6, "#fff"), rect(x + 59, y + 102, 3, 6, "#cbd5e1")] }),
+  seguimiento: (x, y) => ({ muro: [rect(x + 154, y + 38, 32, 32, "#111827"), rect(x + 158, y + 42, 24, 24, "#fff"), rect(x + 169, y + 46, 3, 10, "#111"), rect(x + 169, y + 54, 9, 3, "#111")],
+    mesa: [rect(x + 22, y + 110, 34, 13, "#111827"), rect(x + 22, y + 102, 34, 6, "#1f2937"), rect(x + 26, y + 113, 5, 4, "#94a3b8"), rect(x + 36, y + 113, 5, 4, "#94a3b8")] }),
+  post_audiencia: (x, y) => ({ muro: [rect(x + 148, y + 36, 42, 34, "#8a5a37"), rect(x + 152, y + 40, 34, 26, "#fdf6e3"), rect(x + 158, y + 46, 22, 3, "#64748b"), rect(x + 158, y + 53, 22, 3, "#64748b"), rect(x + 168, y + 59, 8, 5, "#e5484d")],
+    mesa: [rect(x + 30, y + 96, 12, 18, "#111827"), rect(x + 34, y + 114, 4, 8, "#64748b"), rect(x + 26, y + 121, 20, 4, "#64748b")] }),
+  incidentes: (x, y) => ({ muro: [rect(x + 148, y + 38, 44, 36, "#b08968"), rect(x + 155, y + 44, 4, 24, "#475569"), rect(x + 151, y + 44, 12, 6, "#475569"), rect(x + 170, y + 44, 5, 24, "#f59e0b"), rect(x + 168, y + 62, 9, 8, "#475569")],
+    mesa: [rect(x + 18, y + 108, 40, 17, "#dc2626"), rect(x + 28, y + 101, 20, 4, "#374151"), rect(x + 28, y + 105, 4, 3, "#374151"), rect(x + 44, y + 105, 4, 3, "#374151"), rect(x + 34, y + 113, 8, 4, "#fde68a")] }),
+  decisiones: (x, y) => ({ muro: [rect(x + 148, y + 38, 44, 34, "#fbbf24"), rect(x + 152, y + 42, 36, 26, "#fff"), rect(x + 164, y + 47, 12, 12, "#fbbf24"), rect(x + 167, y + 59, 6, 6, "#e5484d")],
+    mesa: [rect(x + 24, y + 92, 28, 12, "#fbbf24"), rect(x + 36, y + 104, 4, 18, "#475569"), rect(x + 28, y + 121, 20, 4, "#475569")] }),
+};
+
+function activable(g, accion) {
+  g.addEventListener("click", accion);
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); accion(); } });
+  return g;
+}
+function box(p, x, y, T) {
+  const W = ANCHO_BOX, ei = infoEstado(p), sel = seleccion === p.clave, cx = x + W / 2;
+  const levanta = p.pendientes > 0;
+  const cosas = (COSAS[p.clave] || COSAS.decisiones)(x, y);
+  const color = (PALETAS[p.clave] || PALETAS.decisiones);
+  const g = sv("g", { class: "pod", tabindex: 0, role: "button", "aria-label": `${p.nombre}: ${p.rol}. ${ei.t}` });
+  activable(g, () => { seleccion = p.clave; render(); });
+
+  g.append(rect(x, y + 92, W, 118, sel ? T.sel : p.clave === "decisiones" ? T.yo : T.alfombra));
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++)
+    if ((i + j) % 2) g.append(rect(x + i * 16 + 6, y + 96 + j * 16, 4, 4, "#ffffff", { opacity: ".08" }));
+  g.append(rect(x, y, W, 92, T.muro, { class: "muro" }), rect(x, y, W, 7, T.tope), rect(x, y + 86, W, 6, T.base));
+  for (let i = 14; i < W; i += 14) g.append(rect(x + i, y + 9, 2, 75, T.trama));
+  const anchoPlaca = Math.max(74, p.nombre.length * 7 + 14);
+  g.append(rect(cx - anchoPlaca / 2, y + 10, anchoPlaca, 19, "#c9a227", { class: "placa" }), texto(cx, y + 24, 12, p.nombre, "#2b2108"));
+  g.append(...cosas.muro);
+
+  g.append(rect(x + 82, y + 68, 46, 54, "#23263a"), rect(x + 88, y + 62, 34, 8, "#23263a"));          // silla
+  g.append(sv("g", { class: levanta ? "salta" : "" }, figura(p.clave, x + 75, y + 66, 5),
+    levanta ? [rect(x + 137, y + 78, 10, 34, color.C), rect(x + 137, y + 68, 10, 10, color.S)] : null));
+  g.append(rect(x + 10, y + 123, W - 20, 16, "#c89364"), rect(x + 10, y + 139, W - 20, 22, "#8a5a37"),  // escritorio
+    rect(x + 20, y + 161, 10, 18, "#5b3b24"), rect(x + W - 30, y + 161, 10, 18, "#5b3b24"));
+  g.append(rect(x + 78, y + 127, 54, 9, "#2d3142"), rect(x + 138, y + 128, 9, 8, "#2d3142"));          // teclado y mouse
+  g.append(rect(x + 152, y + 90, 44, 31, "#111827"), rect(x + 156, y + 94, 36, 23, ei.col),            // monitor
+    rect(x + 170, y + 121, 8, 6, "#111827"), rect(x + 162, y + 126, 24, 4, "#111827"),
+    rect(x + 160, y + 99, 24, 3, "#fff", { opacity: ".6" }), rect(x + 160, y + 106, 16, 3, "#fff", { opacity: ".6" }));
+  g.append(...cosas.mesa);
+
+  const globo = p.estado === "error" ? "¡Error!" : p.pendientes > 0 ? `${p.pendientes} pendiente${p.pendientes === 1 ? "" : "s"}` : "";
+  if (globo) {
+    const w = globo.length * 7 + 16;
+    g.append(rect(cx - w / 2 - 2, y + 36, w + 4, 22, "#111"), rect(cx - w / 2, y + 38, w, 18, p.estado === "error" ? "#ffd5d5" : "#fff"),
+      texto(cx, y + 51, 12, globo, "#111"), rect(cx - 4, y + 58, 8, 5, "#111"));
+  }
+  return g;
+}
+// Mamparas: se dibujan encima de los boxes y las comparten los vecinos.
+function mamparas(y, T) {
+  const piezas = [];
+  for (let i = 0; i <= 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX - 7;
+    piezas.push(rect(x, y - 6, 14, 214, T.base), rect(x, y - 6, 14, 8, T.tope), rect(x + 2, y + 2, 4, 206, T.muro));
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX;
+    for (const bx of [x + 7, x + 158]) piezas.push(rect(bx, y + 184, 45, 8, T.tope), rect(bx, y + 192, 45, 18, T.trama));
+  }
+  return sv("g", { "pointer-events": "none" }, piezas);
+}
+function planta(x, y) {
+  return [rect(x, y + 22, 24, 22, "#a0522d"), rect(x - 3, y + 18, 30, 6, "#c46a3c"), rect(x + 2, y, 20, 18, "#2f855a"),
+    rect(x - 6, y + 6, 12, 10, "#38a169"), rect(x + 18, y + 4, 12, 12, "#38a169")];
+}
+// Pasillo central: el archivo abre el registro de causas.
+function pasillo() {
+  const n = estado.causas.length, rotulo = `ARCHIVO · ${n} causa${n === 1 ? "" : "s"}`;
+  const archivo = sv("g", { class: "pod", tabindex: 0, role: "button", "aria-label": "Registro de causas: ver causas, pedidos y calendario" });
+  activable(archivo, () => abrirVista("causas"));
+  for (let i = 0; i < 5; i++) {
+    const x = 330 + i * 48;
+    archivo.append(rect(x, 268, 46, 72, "#64748b"), ...[272, 295, 318].map(y => rect(x + 4, y, 38, 18, "#94a3b8")),
+      ...[279, 302, 325].map(y => rect(x + 16, y, 14, 4, "#1f2937")));
+  }
+  archivo.append(rect(360, 336, 180, 20, "#c9a227", { class: "placa" }), texto(450, 350, 13, rotulo, "#2b2108"));
+  return [archivo, ...planta(52, 282), ...planta(822, 282), ...planta(280, 292), ...planta(596, 292),
+    rect(150, 270, 30, 30, "#7dd3fc"), rect(146, 300, 38, 44, "#e2e8f0"), rect(154, 310, 8, 8, "#2563eb"), rect(168, 310, 8, 8, "#dc2626"),
+    rect(700, 296, 70, 44, "#475569"), rect(706, 284, 58, 14, "#e2e8f0"), rect(712, 306, 46, 8, "#111827")];
+}
 
 function infoEstado(p) {            // texto y color del chip de estado de un personaje
   if (p.estado === "error") return { t: "ERROR", c: "error", col: ROJO };
@@ -267,91 +329,17 @@ function personajesConDecisiones() {
                 estado: total ? "ok" : "ok", pendientes: total };
   return [...estado.personajes, dec];
 }
-function pastilla(cx, cy, nombre, chip, sel) {
-  const ancho = Math.max(nombre.length * 8, chip.t.length * 6.4 + 8) + 30;
-  const g = sv("g", { class: "pill" });
-  g.append(sv("rect", { class: "pill-caja", x: cx - ancho / 2, y: cy - 19, width: ancho, height: 40, rx: 20, fill: tema().pill }));
-  const t1 = sv("text", { x: cx, y: cy - 3, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: tema().texto }); t1.textContent = nombre;
-  const cw = chip.t.length * 6.4 + 14;
-  g.append(t1, sv("rect", { x: cx - cw / 2, y: cy + 3, width: cw, height: 14, rx: 7, fill: chip.col }));
-  const t2 = sv("text", { x: cx, y: cy + 13.2, "text-anchor": "middle", "font-size": 9, "font-weight": 700, "letter-spacing": ".5", fill: chip.col === AMBAR ? "#3b2a00" : "#fff" });
-  t2.textContent = chip.t; g.append(t2);
-  return g;
-}
 function renderEscena() {
   const svg = document.getElementById("escena");
-  svg.replaceChildren();
-  // Piso: losa con grosor y baldosas ajedrezadas
+  const enfocado = svg.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
   const T = tema();
-  svg.append(caja(-9, -9, 18, 18, -16, 16, T.losa));
-  const piso = sv("g", {});
-  for (let x = -9; x < 9; x++) for (let y = -9; y < 9; y++) {
-    const par = (x + y + 18) % 2 === 0;
-    piso.append(sv("polygon", { points: pts([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)]), fill: par ? T.a : T.b }));
-  }
-  svg.append(piso);
-
-  const lista = personajesConDecisiones();
-  const R = 6.9;
-  const pos = lista.map((p, k) => { const a = (k * (360 / lista.length) - 120) * Math.PI / 180; return { p, cx: R * Math.cos(a), cy: R * Math.sin(a) }; });
-
-  // Cables del centro a cada puesto
-  const cables = sv("g", { "stroke-linecap": "round", fill: "none" });
-  pos.forEach(({ p, cx, cy }) => {
-    const ei = infoEstado(p), a = P(0, 0), b = P(cx, cy);
-    cables.append(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: T.cable, "stroke-width": 7 }));
-    if (p.estado !== "sin_datos" && p.estado !== "no_aplica")
-      cables.append(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: ei.col, "stroke-width": 3.5,
-                                 class: "cable-pulso" + (ei.c === "alerta" ? " rapido" : "") }));
-  });
-  svg.append(cables);
-
-  // Centro: el registro de causas (el "cerebro" de la oficina)
-  const hub = sv("g", { class: "pod", tabindex: 0, role: "button", "aria-label": "Registro de causas: ver causas, pedidos y calendario" });
-  hub.addEventListener("click", () => abrirVista("causas"));
-  hub.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirVista("causas"); } });
-  hub.append(caja(-1.1, -1.1, 2.2, 2.2, 0, 8, "#fde68a"), caja(-0.65, -0.65, 1.3, 1.3, 8, 34, "#fbbf24"));
-  const topHub = P(0, 0, 54);
-  hub.append(sv("ellipse", { cx: topHub[0], cy: topHub[1], rx: 22, ry: 11, fill: "#fff3b0", class: "halo" }));
-  svg.append(hub);
-
-  // Puestos, de atrás hacia delante
-  const frente = [];
-  [...pos].sort((a, b) => (a.cx + a.cy) - (b.cx + b.cy)).forEach(({ p, cx, cy }) => {
-    const color = COLORES[p.clave], ei = infoEstado(p), sel = seleccion === p.clave;
-    const g = sv("g", { class: "pod" + (sel ? " sel" : ""), tabindex: 0, role: "button", "aria-label": `${p.nombre}: ${p.rol}` });
-    g.addEventListener("click", () => { seleccion = p.clave; render(); });
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seleccion = p.clave; render(); } });
-    g.append(caja(cx - 1.6, cy - 1.6, 3.2, 3.2, 0, 8, shade(color, 1.12), sel ? { stroke: "#4f6bed", sw: 3 } : {}));
-    g.append(caja(cx - 0.95, cy - 1.4, 1.9, 0.9, 8, 15, "#b98a5e"));           // escritorio
-    g.append(caja(cx - 0.4, cy - 1.15, 0.8, 0.1, 23, 15, "#2d3250", { izq: ei.col }));  // monitor
-    const pie = P(cx + 0.1, cy + 0.55, 8);
-    g.append(sv("ellipse", { cx: pie[0], cy: pie[1], rx: 22, ry: 7, fill: T.sombra }));
-    const levanta = p.pendientes > 0;
-    const fig = sv("g", { transform: `translate(${pie[0]},${pie[1]})` }, sv("g", { class: "persona" + (levanta ? " levanta" : "") }, figura(p.clave, levanta, 4.5)));
-    g.append(fig);
-    if (p.pendientes > 0 || p.estado === "error") {
-      const bx = pie[0] + 26, by = pie[1] - 82;
-      g.append(sv("circle", { cx: bx, cy: by, r: 11, fill: p.estado === "error" ? ROJO : AMBAR, stroke: "#fff", "stroke-width": 2.5 }));
-      const tx = sv("text", { x: bx, y: by + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: p.estado === "error" ? "#fff" : "#3b2a00" });
-      tx.textContent = p.estado === "error" ? "!" : String(p.pendientes); g.append(tx);
-    }
-    svg.append(g);
-    const pb = P(cx, cy + 1.6, 0);
-    frente.push({ g, pb, p, ei, sel });
-  });
-  // Pastillas con nombre y estado, encima de todo y dentro del mismo grupo clicable
-  const capa = sv("g", {});
-  frente.forEach(({ pb, p, ei, sel }) => {
-    const pill = sv("g", { class: "pod" + (sel ? " sel" : ""), role: "presentation" }, pastilla(pb[0], pb[1] + 20, p.nombre, ei, sel));
-    pill.addEventListener("click", () => { seleccion = p.clave; render(); });
-    capa.append(pill);
-  });
-  svg.append(capa);
-  const hb = P(0, 1.7, 0), n = estado.causas.length;
-  const etiqueta = sv("g", { class: "pod", role: "presentation" }, pastilla(hb[0], hb[1] + 14, "Registro de causas", { t: `${n} ACTIVA${n === 1 ? "" : "S"}`, col: "#d99a00" }, false));
-  etiqueta.addEventListener("click", () => abrirVista("causas"));
-  svg.append(etiqueta);
+  svg.replaceChildren(rect(0, 0, 900, 600, T.piso));
+  for (let y = 0; y < 600; y += 24) for (let x = y % 48 ? -48 : 0; x < 900; x += 96) svg.append(rect(x, y, 94, 22, T.tabla));
+  svg.append(rect(0, 0, 900, 30, T.techo));
+  for (const x of [90, 300, 510, 720]) svg.append(rect(x, 4, 90, 22, T.vidrio), rect(x + 43, 4, 4, 22, T.techo));
+  personajesConDecisiones().forEach((p, i) => svg.append(box(p, BOX_X + (i % 4) * ANCHO_BOX, BOX_FILAS[Math.floor(i / 4)], T)));
+  svg.append(...BOX_FILAS.map(y => mamparas(y, T)), ...pasillo());
+  if (enfocado) { const g = [...svg.querySelectorAll(".pod")].find(e => e.getAttribute("aria-label") === enfocado); if (g) g.focus(); }
 }
 function renderLista() {
   const lista = document.getElementById("lista");
