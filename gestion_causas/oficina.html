@@ -57,6 +57,9 @@
   .decision .confirmar { display: none; margin-top: 8px; padding: 10px; background: var(--aviso-bg); border: 1px dashed #e0b44a; border-radius: 10px; }
   .decision .confirmar.visible { display: block; }
   .decision .confirmar button.no { background: var(--tarjeta); color: var(--tinta); border: 1px solid var(--linea); margin-left: 6px; }
+  /* Sin esto los campos conservan el texto negro del navegador y en modo oscuro no se leen. */
+  .decision select, .decision input { color: var(--tinta); background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 8px; }
+  body.oscuro, body.atenuada { color-scheme: dark; }
   .solo-info { font-size: 12px; color: var(--suave); margin-top: 8px; }
   #aviso { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1e2340; color: #fff; border: 1px solid #3a4272;
            padding: 9px 16px; font-size: 13px; display: none; z-index: 10; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
