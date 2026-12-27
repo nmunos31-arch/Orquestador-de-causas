@@ -280,8 +280,11 @@ function box(p, x, y, T) {
     if ((i + j) % 2) g.append(rect(x + i * 16 + 6, y + 96 + j * 16, 4, 4, "#ffffff", { opacity: ".08" }));
   g.append(rect(x, y, W, 92, T.muro, { class: "muro" }), rect(x, y, W, 7, T.tope), rect(x, y + 86, W, 6, T.base));
   for (let i = 14; i < W; i += 14) g.append(rect(x + i, y + 9, 2, 75, T.trama));
-  const anchoPlaca = Math.max(74, p.nombre.length * 7 + 14);
-  g.append(rect(cx - anchoPlaca / 2, y + 10, anchoPlaca, 19, "#c9a227", { class: "placa" }), texto(cx, y + 24, 12, p.nombre, "#2b2108"));
+  // En la tablet la planta se ve reducida: letreros más grandes para leerlos a distancia.
+  const grande = COMPACTA.matches;
+  const letra = grande ? 21 : 12, anchoPlaca = Math.max(74, p.nombre.length * letra * (grande ? .62 : .584) + 14);
+  g.append(rect(cx - anchoPlaca / 2, y + (grande ? 8 : 10), anchoPlaca, grande ? 30 : 19, "#c9a227", { class: "placa" }),
+    texto(cx, y + (grande ? 30 : 24), letra, p.nombre, "#2b2108"));
   g.append(...cosas.muro);
 
   g.append(rect(x + 82, y + 68, 46, 54, "#23263a"), rect(x + 88, y + 62, 34, 8, "#23263a"));          // silla
@@ -297,9 +300,10 @@ function box(p, x, y, T) {
 
   const globo = p.estado === "error" ? "¡Error!" : p.pendientes > 0 ? `${p.pendientes} pendiente${p.pendientes === 1 ? "" : "s"}` : "";
   if (globo) {
-    const w = globo.length * 7 + 16;
-    g.append(rect(cx - w / 2 - 2, y + 36, w + 4, 22, "#111"), rect(cx - w / 2, y + 38, w, 18, p.estado === "error" ? "#ffd5d5" : "#fff"),
-      texto(cx, y + 51, 12, globo, "#111"), rect(cx - 4, y + 58, 8, 5, "#111"));
+    const tam = grande ? 18 : 12, w = grande ? globo.length * 11.2 + 14 : globo.length * 7 + 16;
+    const arriba = y + (grande ? 40 : 36), alto = grande ? 28 : 22;
+    g.append(rect(cx - w / 2 - 2, arriba, w + 4, alto, "#111"), rect(cx - w / 2, arriba + 2, w, alto - 4, p.estado === "error" ? "#ffd5d5" : "#fff"),
+      texto(cx, arriba + (grande ? 20 : 15), tam, globo, "#111"), rect(cx - 4, arriba + alto, 8, 5, "#111"));
   }
   return g;
 }
@@ -330,7 +334,9 @@ function pasillo() {
     archivo.append(rect(x, 268, 46, 72, "#64748b"), ...[272, 295, 318].map(y => rect(x + 4, y, 38, 18, "#94a3b8")),
       ...[279, 302, 325].map(y => rect(x + 16, y, 14, 4, "#1f2937")));
   }
-  archivo.append(rect(360, 336, 180, 20, "#c9a227", { class: "placa" }), texto(450, 350, 13, rotulo, "#2b2108"));
+  const g = COMPACTA.matches;
+  archivo.append(rect(g ? 325 : 360, g ? 332 : 336, g ? 250 : 180, g ? 30 : 20, "#c9a227", { class: "placa" }),
+    texto(450, g ? 354 : 350, g ? 20 : 13, rotulo, "#2b2108"));
   return [archivo, ...planta(52, 282), ...planta(822, 282), ...planta(280, 292), ...planta(596, 292),
     rect(150, 270, 30, 30, "#7dd3fc"), rect(146, 300, 38, 44, "#e2e8f0"), rect(154, 310, 8, 8, "#2563eb"), rect(168, 310, 8, 8, "#dc2626"),
     rect(700, 296, 70, 44, "#475569"), rect(706, 284, 58, 14, "#e2e8f0"), rect(712, 306, 46, 8, "#111827")];
@@ -383,6 +389,7 @@ function render() {
 }
 
 // ---- Panel lateral --------------------------------------------------------
+COMPACTA.addEventListener("change", () => estado && render());
 let panelMostrado = null;
 function renderPanel() {
   const panel = document.getElementById("detalle");
