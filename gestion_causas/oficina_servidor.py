@@ -26,12 +26,14 @@ PUERTO_DEFAULT = 8765
 _MARCADOR_TOKEN = "__TOKEN_OFICINA__"
 
 
-def crear_manejador(token: str, rutas: dict | None = None):
+def crear_manejador(token: str, rutas: dict | None = None, leer_estado=None):
     """Devuelve la clase manejadora con el token y las rutas de registro
     fijadas (los tests pasan rutas en tmp_path)."""
     rutas = rutas or {}
 
     def _estado() -> dict:
+        if leer_estado is not None:
+            return leer_estado()
         return oficina_mod.estado_oficina(
             date.today(),
             **{k: v for k, v in rutas.items() if k in (
@@ -117,9 +119,10 @@ def crear_manejador(token: str, rutas: dict | None = None):
     return Manejador
 
 
-def crear_servidor(puerto: int = PUERTO_DEFAULT, token: str | None = None, rutas: dict | None = None):
+def crear_servidor(puerto: int = PUERTO_DEFAULT, token: str | None = None, rutas: dict | None = None,
+                   leer_estado=None):
     token = token or secrets.token_urlsafe(24)
-    return ThreadingHTTPServer(("127.0.0.1", puerto), crear_manejador(token, rutas)), token
+    return ThreadingHTTPServer(("127.0.0.1", puerto), crear_manejador(token, rutas, leer_estado)), token
 
 
 def main(argv=None) -> int:
