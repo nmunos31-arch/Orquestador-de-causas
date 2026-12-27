@@ -128,6 +128,20 @@ tablet. El puente se niega a enviar a otra máquina.
 | `--sin-avisos` | No avisa en la tablet cuando aparece una decisión nueva |
 | `--con-nombres` | Agrega las carátulas |
 
+## La oficina completa en la tablet (sin PhoneBox)
+
+La tablet abre la oficina de siempre por USB, sin tener que abrirla en el computador. Requiere Platform Tools
+(`winget install Google.PlatformTools`) y la depuración USB activa en la tablet.
+
+1. Conecta la tablet, acepta **¿Permitir depuración por USB?** y haz doble clic en `Instalar tablet.bat`.
+2. En el Chrome de la tablet abre `http://127.0.0.1:8765` y, en el menú **⋮**, *Agregar a pantalla principal*.
+
+Desde ahí arranca oculto con Windows, reconecta la tablet al enchufarla y la página se actualiza cada minuto. Se quita
+con `python -m gestion_causas.tablet --desinstalar`. Para ver qué está pasando, ejecuta `python -m gestion_causas.tablet`
+sin opciones (con el proceso oculto finalizado).
+
+**Ojo:** es la oficina entera, muestra nombres y desde la tablet se pueden cerrar causas.
+
 ## Setup
 
 ```bash
