@@ -89,7 +89,7 @@ def correr(
         que = (
             f"¿Qué pasó en la audiencia {a['tipo'].lower()} del {_formato(a['fecha'])}"
             f"{f' ({caratula})' if caratula else ''}? Opciones: esperar nueva audiencia, "
-            f"suspendida, reprogramada o llamado a acuerdo. Responde con: "
+            f"esperar sentencia, suspendida, reprogramada o llamado a acuerdo. Responde con: "
             f"responder-audiencia --rit {a['rit']} --resultado <{opciones}> "
             f"[--nueva-fecha AAAA-MM-DD] [--nota \"...\"]"
         )

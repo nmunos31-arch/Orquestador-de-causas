@@ -197,7 +197,7 @@ class TestAudienciasEnLaOficina:
         )
         d = [x for x in estado["decisiones"] if x["tipo"] == "audiencia"]
         assert len(d) == 1 and d[0]["accionable"] and d[0]["rit"] == "O-1-2026"
-        assert set(d[0]["opciones"]) == {"espera_audiencia", "suspendida", "reprogramada", "acuerdo"}
+        assert set(d[0]["opciones"]) == {"espera_audiencia", "espera_sentencia", "suspendida", "reprogramada", "acuerdo"}
 
     def test_responder_audiencia_la_quita_de_las_decisiones(self, tmp_path):
         ruta = tmp_path / "causas.json"

@@ -240,6 +240,7 @@ def causas_para_goteo(
 # cada corrida hasta que haya respuesta para esa fecha.
 RESULTADOS_AUDIENCIA = {
     "espera_audiencia": "Hay que esperar nueva audiencia (la audiencia continúa / se fijará otra fecha)",
+    "espera_sentencia": "Se realizó la audiencia; hay que esperar la sentencia",
     "suspendida": "Se suspendió la audiencia",
     "reprogramada": "Se reprogramó la audiencia (nueva fecha)",
     "acuerdo": "Se llamó a acuerdo (conciliación)",
