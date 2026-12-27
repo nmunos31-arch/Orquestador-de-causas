@@ -104,6 +104,8 @@ Todo se instala en el computador donde corre el ciclo, que es donde están los r
 2. **Conecta la tablet.** Por USB, con la depuración USB activa, usa *General › Install the phone app* (requiere `adb`:
    `winget install Google.PlatformTools`). Para usarla sin cable, activa después el Wi-Fi en *General › Wi-Fi &
    Tailscale*, pulsa **Save** y **Restart to apply**, y conéctala una vez por USB.
+   Si aparece "WebView desactualizado", actualiza *Android System WebView* y *Chrome* desde Play Store: el widget de la
+   oficina funciona desde la versión 81, pero los demás widgets de PhoneBox necesitan la 105 para verse bien.
 3. **Agrega el widget.** En *Pages*, crea una página, agrega un widget **Custom HTML**, agrándalo a toda la página,
    pega en su HTML el contenido completo de `gestion_causas/oficina_tablet.html` y guarda.
 4. **Prueba con datos inventados:** `python -m gestion_causas.phonebox_puente --demo --una-vez`.
