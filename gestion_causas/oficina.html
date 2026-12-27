@@ -109,6 +109,24 @@
   .cal .aud { display: block; margin-top: 3px; background: rgba(79,107,237,.18); border-radius: 6px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .salta { animation: none; } }
   @media (max-width: 960px) { main { flex-direction: column; } #oficina, aside { width: 100%; } }
+  /* Tablet en horizontal: todo en una pantalla. La oficina a la izquierda (sus boxes hacen de lista) y el detalle a
+     la derecha, con su propio desplazamiento. */
+  @media (orientation: landscape) and (max-height: 700px) and (max-width: 1100px) {
+    body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+    header { padding: 6px 12px; gap: 8px; flex-wrap: nowrap; }
+    header h1 { display: none; }
+    header .meta { font-size: 12px; min-width: 0; }
+    header .acciones { flex-wrap: nowrap; }
+    header button { white-space: nowrap; padding: 8px 12px; }
+    main { flex: 1; min-height: 0; flex-direction: row; align-items: stretch; gap: 10px; padding: 0 10px 10px; }
+    #oficina { width: auto; display: flex; }
+    #escena { height: 100%; }
+    aside { width: 40%; flex: none; min-height: 0; }
+    aside .tarjeta-lista, .atajos { display: none; }
+    #detalle { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 12px; }
+    #detalle .decision button, #detalle .decision select { min-height: 40px; }
+    body.atenuada aside { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -125,7 +143,7 @@
 <main>
   <section id="oficina" aria-label="Oficina"><svg id="escena" viewBox="0 0 900 600" role="group" aria-label="Planta de la oficina, un box por agente"></svg></section>
   <aside>
-    <div class="tarjeta"><h2>Estado de la oficina</h2><div id="lista"></div></div>
+    <div class="tarjeta tarjeta-lista"><h2>Estado de la oficina</h2><div id="lista"></div></div>
     <div class="tarjeta" id="detalle" aria-live="polite"><p class="vacio">Haz clic en un personaje para ver su último reporte.</p></div>
   </aside>
 </main>
@@ -143,6 +161,8 @@
 "use strict";
 const TOKEN = "__TOKEN_OFICINA__";
 let estado = null;
+// Mismo criterio que el CSS de la tablet en horizontal.
+const COMPACTA = matchMedia("(orientation: landscape) and (max-height: 700px) and (max-width: 1100px)");
 let seleccion = null;   // clave del personaje, o "decisiones"
 
 // ---- Pixel art: busto de 12x12 definido por texto --------------------------
@@ -363,9 +383,15 @@ function render() {
 }
 
 // ---- Panel lateral --------------------------------------------------------
+let panelMostrado = null;
 function renderPanel() {
   const panel = document.getElementById("detalle");
+  // En la tablet el panel siempre muestra algo: de entrada, tus decisiones.
+  if (!seleccion && COMPACTA.matches) seleccion = "decisiones";
+  const posicion = seleccion === panelMostrado ? panel.scrollTop : 0;
+  panelMostrado = seleccion;
   panel.replaceChildren();
+  queueMicrotask(() => { panel.scrollTop = posicion; });
   if (!seleccion) { panel.append(el("p", { class: "vacio", text: "Haz clic en un personaje para ver su último reporte." })); return; }
   if (seleccion === "decisiones") return renderDecisiones(panel);
   const p = estado.personajes.find(x => x.clave === seleccion);
