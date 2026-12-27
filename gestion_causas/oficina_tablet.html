@@ -1,0 +1,420 @@
+<!-- Oficina · widget "Custom HTML" de PhoneBox (solo lectura). Pegar este archivo completo en la opcion HTML.
+     Lee la clave de push "oficina". Sin red ni recursos externos. Compatible con Android WebView 81. -->
+<style>
+#of{position:absolute;top:0;right:0;bottom:0;left:0;box-sizing:border-box;padding:6px;display:flex;flex-direction:column;color:#eef0ff;font-size:14px;line-height:1.3;overflow:hidden}
+#of *{box-sizing:border-box;min-width:0;overflow-wrap:break-word}
+#of .oculto{display:none !important}
+
+#of-cab{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px}
+#of-titulo{font-size:15px;font-weight:700;margin-right:10px}
+#of-corrida{font-size:14px;color:#c3c9e8}
+#of-corrida.atrasada{background:#f59e0b;color:#231800;font-weight:700;border-radius:6px;padding:2px 8px}
+
+#of-banner{flex:none;background:#c81e2b;color:#fff;border:3px solid #ffd5d5;border-radius:10px;padding:6px 12px;margin-bottom:6px;text-align:center}
+#of-banner b{display:block;font-size:24px;letter-spacing:.5px}
+#of-banner span{display:block;font-size:13px}
+#of-error{flex:none;background:#7f1d24;color:#fff;border:2px solid #ff8b8f;border-radius:10px;padding:8px 12px;margin-bottom:6px;font-size:17px;font-weight:700;text-align:center}
+#of-espera{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#1b2040;border-radius:12px;padding:12px;overflow:auto}
+#of-espera b{font-size:22px;margin-bottom:6px}
+#of-espera span{font-size:14px;color:#c3c9e8}
+
+#of-cuerpo{flex:1;min-height:0;display:flex;flex-direction:column}
+#of.viejo #of-cuerpo{opacity:.38;filter:grayscale(1)}
+#of.viejo #of-corrida{opacity:.5}
+#of.viejo .rel{display:none}
+
+/* boxes de la oficina */
+#of-boxes{flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:6px}
+#of .box{position:relative;display:flex;flex-direction:column;background:#565d7e;border:3px solid #6b7394;border-radius:8px;overflow:hidden;text-align:center}
+#of .box.e-ok{border-color:#22c55e}
+#of .box.e-espera{border-color:#f59e0b}
+#of .box.e-error{border-color:#ff5a60}
+#of .box.e-nada{border-color:#98a0bd;border-style:dashed}
+#of .box svg{display:block;width:100%;height:15vh;max-height:104px;background:#9aa8bd;shape-rendering:crispEdges}
+#of .nombre{font-size:14px;font-weight:700;background:#c9a227;color:#1d1602;padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#of .estado{flex:1;font-size:13px;font-weight:800;padding:2px;line-height:1.15}
+#of .e-ok .estado{background:#22c55e;color:#04210d}
+#of .e-espera .estado{background:#f59e0b;color:#231800}
+#of .e-error .estado{background:#c81e2b;color:#fff}
+#of .e-nada .estado{background:#343a5e;color:#e3e6fa}
+#of .globo{position:absolute;top:3px;right:3px;min-width:28px;background:#fff;color:#111;border:2px solid #111;border-radius:8px;padding:0 5px;font-size:20px;font-weight:900;line-height:24px}
+#of .e-error .globo{background:#ffd5d5}
+
+/* listas */
+#of-listas{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr);gap:6px}
+#of .panel{display:flex;flex-direction:column;min-height:0;background:#1b2040;border:1px solid #39416f;border-radius:10px;overflow:hidden}
+#of .panel h2{flex:none;margin:0;padding:5px 10px;font-size:15px;background:#252b52;display:flex;align-items:center}
+#of .panel h2 .num{font-size:24px;line-height:26px;font-weight:900;background:#f59e0b;color:#231800;border-radius:8px;padding:0 9px;margin-right:8px}
+#of .lista{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 8px 4px}
+#of .item{border-left:5px solid #98a0bd;padding:3px 0 3px 8px;margin-top:6px}
+#of .item.u-alta{border-left-color:#ff5a60}
+#of .item.u-media{border-left-color:#f59e0b}
+#of .rit{font-size:16px;font-weight:800;margin-right:8px}
+#of .marca{display:inline-block;font-size:12px;font-weight:800;border-radius:5px;padding:0 6px;background:#3a416d;color:#eef0ff}
+#of .u-alta .marca{background:#c81e2b;color:#fff}
+#of .u-media .marca{background:#f59e0b;color:#231800}
+#of .texto{font-size:15px}
+#of .detalle{font-size:12px;color:#b9c0e4}
+#of .cuando{font-size:16px;font-weight:800}
+#of .rel{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;color:#b7c6ff}
+#of .item.pronto{border-left-color:#f59e0b}
+#of .item.pronto .rel{background:#f59e0b;color:#231800;border-radius:5px;padding:0 6px}
+#of .mas{font-size:13px;color:#c3c9e8;text-align:center;padding:6px 0 2px;font-weight:700}
+#of .vacio{font-size:15px;color:#c3c9e8;text-align:center;padding:12px 4px}
+#of .vacio.bien{color:#6ee79a;font-size:19px;font-weight:800}
+
+/* vertical */
+@media (max-width:699px){
+  #of-boxes{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #of .box svg{height:11vh}
+}
+@media (max-width:699px) and (min-height:600px){
+  #of-listas{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,3fr) minmax(0,2fr)}
+}
+/* tarjetas chicas: sin dibujo, mandan estados y decisiones */
+@media (max-height:419px),(max-width:479px){
+  #of{padding:4px;font-size:12px}
+  #of-cab{margin-bottom:3px}
+  #of-titulo{display:none}
+  #of-corrida{font-size:12px}
+  #of-banner{padding:2px 6px;margin-bottom:3px}
+  #of-banner b{font-size:17px}
+  #of-banner span{font-size:12px}
+  #of-error{font-size:14px;padding:3px 6px;margin-bottom:3px}
+  #of-boxes{gap:3px;margin-bottom:4px}
+  #of .box{border-width:2px}
+  #of .box svg{display:none}
+  #of .nombre{font-size:12px;padding:0 2px}
+  #of .estado{font-size:12px;padding:1px}
+  #of .globo{position:static;display:inline-block;min-width:0;border:0;border-radius:4px;padding:0 4px;margin-right:3px;font-size:12px;line-height:14px}
+  #of .e-error .globo{display:none}
+  #of-listas{gap:4px}
+  #of .panel h2{font-size:12px;padding:2px 6px}
+  #of .panel h2 .num{font-size:16px;line-height:18px;padding:0 6px;margin-right:5px}
+  #of .lista{padding:0 5px 3px}
+  #of .item{margin-top:4px;padding-left:5px;border-left-width:4px}
+  #of .rit,#of .cuando{font-size:13px;margin-right:5px}
+  #of .texto{font-size:13px}
+  #of .rel{font-size:12px;margin-left:3px}
+  #of .vacio{font-size:12px;padding:6px 2px}
+  #of .vacio.bien{font-size:14px}
+}
+@media (max-width:359px){
+  #of-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* muy chico o muy angosto: se desplaza todo en vertical */
+@media (max-width:359px),(max-height:239px){
+  #of{overflow-y:auto}
+  #of-cuerpo,#of-listas{flex:none}
+  #of-listas{display:block}
+  #of .panel{margin-bottom:4px}
+  #of .lista{flex:none;overflow:visible}
+}
+</style>
+
+<div id="of">
+  <div id="of-cab" class="oculto"><span id="of-titulo">Oficina · Gestión de causas</span><span id="of-corrida"></span></div>
+  <div id="of-banner" class="oculto" role="alert"><b>⚠ Sin datos recientes</b><span id="of-motivo"></span></div>
+  <div id="of-error" class="oculto" role="alert"></div>
+  <div id="of-espera"><b id="of-espera-titulo">Esperando datos…</b><span id="of-espera-texto">La oficina aparecerá cuando el computador envíe su estado.</span></div>
+  <div id="of-cuerpo" class="oculto">
+    <div id="of-boxes" aria-label="Personajes"></div>
+    <div id="of-listas">
+      <section class="panel"><h2 id="of-dec-titulo">Decisiones</h2><div class="lista" id="of-dec"></div></section>
+      <section class="panel"><h2 id="of-aud-titulo">Próximas audiencias</h2><div class="lista" id="of-aud"></div></section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // El puente envia un latido cada 60 s; sin uno nuevo en este lapso (reloj propio de la tablet), es dato viejo.
+  var SIN_LATIDO_MS = 200000;
+  var TOPE_ITEMS = 100;
+
+  // ---- Pixel art (mismo de la oficina web) ----------------------------------
+  var SPRITE = ['....HHHH....', '...HHHHHH...', '..HHHHHHHH..', '..HSSSSSSH..', '..SSKSSKSS..', '..SSSSSSSS..',
+    '...SSSSSS...', '..CCCCCCCC..', '.CCCCCCCCCC.', 'CCCCCCCCCCCC', 'CCCCCCCCCCCC', 'SSCCCCCCCCSS'];
+  var PERSONAJES = [
+    { clave: 'calendario', nombre: 'Vigía', H: '#3b2f2f', S: '#f2c9a0', C: '#2563eb' },
+    { clave: 'smu', nombre: 'Recepción', H: '#a0522d', S: '#e8b98d', C: '#16a34a' },
+    { clave: 'goteo', nombre: 'Archivista', H: '#111827', S: '#c68642', C: '#9333ea' },
+    { clave: 'agenda', nombre: 'Redactora', H: '#f59e0b', S: '#f2c9a0', C: '#db2777' },
+    { clave: 'seguimiento', nombre: 'Insistidor', H: '#6b7280', S: '#e8b98d', C: '#ea580c' },
+    { clave: 'post_audiencia', nombre: 'Relator', H: '#4b3621', S: '#e8b98d', C: '#7c3aed' },
+    { clave: 'incidentes', nombre: 'Mecánico', H: '#374151', S: '#c68642', C: '#dc2626' }
+  ];
+  // Objetos de cada puesto: [x, y, ancho, alto, color] dentro de un box de 210 de ancho.
+  var COSAS = {
+    calendario: [[18, 36, 44, 40, '#fff'], [18, 36, 44, 10, '#e5484d'], [23, 51, 5, 4, '#9ca3af'], [32, 51, 5, 4, '#9ca3af'], [41, 51, 5, 4, '#9ca3af'], [50, 51, 5, 4, '#9ca3af'], [23, 59, 5, 4, '#9ca3af'], [32, 59, 5, 4, '#9ca3af'], [41, 59, 5, 4, '#2563eb'], [50, 59, 5, 4, '#9ca3af'], [23, 67, 5, 4, '#9ca3af'], [32, 67, 5, 4, '#9ca3af']],
+    smu: [[150, 44, 34, 24, '#fff'], [153, 47, 28, 3, '#94a3b8'], [163, 55, 8, 8, '#e5484d'], [16, 116, 42, 6, '#475569'], [20, 108, 34, 8, '#fff'], [16, 104, 42, 4, '#475569'], [22, 101, 30, 3, '#fde68a']],
+    goteo: [[140, 56, 52, 4, '#5b3b24'], [143, 36, 8, 20, '#9333ea'], [153, 36, 8, 20, '#2563eb'], [163, 36, 8, 20, '#16a34a'], [173, 36, 8, 20, '#ea580c'], [183, 36, 8, 20, '#dc2626'], [18, 116, 38, 6, '#fbbf24'], [22, 109, 38, 6, '#60a5fa'], [18, 102, 38, 6, '#f87171'], [22, 95, 38, 6, '#34d399'], [18, 88, 38, 6, '#fbbf24']],
+    agenda: [[22, 40, 26, 26, '#fde68a'], [54, 46, 26, 26, '#fbcfe8'], [20, 108, 30, 14, '#fff'], [24, 111, 22, 2, '#64748b'], [24, 115, 18, 2, '#64748b'], [56, 110, 12, 13, '#fff'], [68, 113, 4, 6, '#fff'], [59, 102, 3, 6, '#cbd5e1']],
+    seguimiento: [[154, 38, 32, 32, '#111827'], [158, 42, 24, 24, '#fff'], [169, 46, 3, 10, '#111'], [169, 54, 9, 3, '#111'], [22, 110, 34, 13, '#111827'], [22, 102, 34, 6, '#1f2937'], [26, 113, 5, 4, '#94a3b8'], [36, 113, 5, 4, '#94a3b8']],
+    post_audiencia: [[148, 36, 42, 34, '#8a5a37'], [152, 40, 34, 26, '#fdf6e3'], [158, 46, 22, 3, '#64748b'], [158, 53, 22, 3, '#64748b'], [168, 59, 8, 5, '#e5484d'], [30, 96, 12, 18, '#111827'], [34, 114, 4, 8, '#64748b'], [26, 121, 20, 4, '#64748b']],
+    incidentes: [[148, 38, 44, 36, '#b08968'], [155, 44, 4, 24, '#475569'], [151, 44, 12, 6, '#475569'], [170, 44, 5, 24, '#f59e0b'], [168, 62, 9, 8, '#475569'], [18, 108, 40, 17, '#dc2626'], [28, 101, 20, 4, '#374151'], [28, 105, 4, 3, '#374151'], [44, 105, 4, 3, '#374151'], [34, 113, 8, 4, '#fde68a']]
+  };
+  var ESTADOS = {
+    ok: { clase: 'e-ok', texto: '✓ Listo', col: '#22c55e' },
+    espera: { clase: 'e-espera', texto: '▲ Te espera', col: '#f59e0b' },
+    error: { clase: 'e-error', texto: '✕ Error', col: '#e5484d' },
+    no_aplica: { clase: 'e-nada', texto: '– No aplica', col: '#98a0bd' },
+    sin_datos: { clase: 'e-nada', texto: '? Sin datos', col: '#98a0bd' }
+  };
+  var TIPOS = { cierre: 'Cierre', pedido: 'Pedido', insistencia: 'Insistencia', audiencia: 'Audiencia', novedad: 'Novedad', info: 'Informativo' };
+  var URGENCIAS = { alta: 'Urgente', media: 'Media', baja: 'Baja' };
+
+  // ---- Lectura tolerante de datos -------------------------------------------
+  function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
+  function lista(v) { return Array.isArray(v) ? v.filter(obj).slice(0, TOPE_ITEMS) : []; }
+  function str(v) { return typeof v === 'string' ? v.slice(0, 400) : (typeof v === 'number' && isFinite(v) ? String(v) : ''); }
+  function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+  function propio(mapa, k) { return Object.prototype.hasOwnProperty.call(mapa, k) ? mapa[k] : null; }
+
+  // Fechas "AAAA-MM-DD" como dia de calendario (sin zona horaria): numero de dia, o null.
+  function dia(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str(s));
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : null;
+  }
+  function ddmm(s) {
+    var m = /^\d{4}-(\d{2})-(\d{2})/.exec(str(s));
+    return m ? m[2] + '-' + m[1] : str(s);
+  }
+  function relativo(n) {
+    if (n === 0) return 'Hoy';
+    if (n === 1) return 'Mañana';
+    if (n > 1) return 'en ' + n + ' días';
+    return n === -1 ? 'Ayer' : 'hace ' + (-n) + ' días';
+  }
+
+  // ---- DOM (solo textContent, nunca HTML) -----------------------------------
+  function $(id) { return document.getElementById(id); }
+  function el(tag, clase, texto) {
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+  function vaciar(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function mostrar(id, si) { $(id).classList[si ? 'remove' : 'add']('oculto'); }
+
+  function rect(svg, x, y, w, h, fill) {
+    var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h);
+    r.setAttribute('fill', fill);
+    svg.appendChild(r);
+  }
+  function dibujo(p, estado, levanta) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 28 210 140');
+    svg.setAttribute('aria-hidden', 'true');
+    var i, j, c, pal = { H: p.H, S: p.S, C: p.C, K: '#111827' };
+    rect(svg, -100, 92, 410, 90, '#565d7e');
+    rect(svg, -100, 86, 410, 6, '#6b778c');
+    COSAS[p.clave].forEach(function (k) { if (k[1] < 80 && k[3] > 2) rect(svg, k[0], k[1], k[2], k[3], k[4]); });
+    rect(svg, 82, 68, 46, 54, '#23263a');
+    rect(svg, 88, 62, 34, 8, '#23263a');
+    for (j = 0; j < SPRITE.length; j++) {
+      for (i = 0; i < SPRITE[j].length; i++) {
+        c = pal[SPRITE[j].charAt(i)];
+        if (c) rect(svg, 75 + i * 5, 66 + j * 5, 5.5, 5.5, c);
+      }
+    }
+    if (levanta) { rect(svg, 137, 78, 10, 34, p.C); rect(svg, 137, 68, 10, 10, p.S); }
+    rect(svg, 10, 123, 190, 16, '#c89364');
+    rect(svg, 10, 139, 190, 22, '#8a5a37');
+    rect(svg, 20, 161, 10, 18, '#5b3b24');
+    rect(svg, 180, 161, 10, 18, '#5b3b24');
+    rect(svg, 78, 127, 54, 9, '#2d3142');
+    rect(svg, 152, 90, 44, 31, '#111827');
+    rect(svg, 156, 94, 36, 23, estado.col);
+    rect(svg, 170, 121, 8, 6, '#111827');
+    rect(svg, 162, 126, 24, 4, '#111827');
+    COSAS[p.clave].forEach(function (k) { if (k[1] >= 80 || k[3] <= 2) rect(svg, k[0], k[1], k[2], k[3], k[4]); });
+    return svg;
+  }
+
+  function pintarBoxes(personajes) {
+    var cont = $('of-boxes');
+    vaciar(cont);
+    var porClave = {};
+    lista(personajes).forEach(function (p) { porClave['_' + str(p.clave)] = p; });
+    PERSONAJES.forEach(function (base) {
+      var p = porClave['_' + base.clave] || {};
+      var n = num(p.pendientes);
+      var crudo = str(p.estado);
+      var estado = crudo === 'error' ? ESTADOS.error : n ? ESTADOS.espera
+        : (propio(ESTADOS, crudo) && crudo !== 'espera' ? ESTADOS[crudo] : ESTADOS.sin_datos);
+      var nombre = str(p.nombre) || base.nombre;
+      var box = el('div', 'box ' + estado.clase);
+      box.appendChild(dibujo(base, estado, n > 0));
+      box.appendChild(el('div', 'nombre', nombre));
+      var pie = el('div', 'estado');
+      if (n || estado === ESTADOS.error) {
+        var globo = el('span', 'globo', n ? (n > 99 ? '99+' : String(n)) : '!');
+        globo.title = n ? n + (n === 1 ? ' pendiente' : ' pendientes') : 'Error';
+        pie.appendChild(globo);
+      }
+      pie.appendChild(document.createTextNode(estado.texto));
+      box.appendChild(pie);
+      cont.appendChild(box);
+    });
+  }
+
+  function titulo(id, cuantos, texto) {
+    var h = $(id);
+    vaciar(h);
+    if (cuantos) h.appendChild(el('span', 'num', String(cuantos)));
+    h.appendChild(el('span', '', texto));
+  }
+
+  function pintarDecisiones(dec, hayError) {
+    var cont = $('of-dec');
+    vaciar(cont);
+    if (!dec || !Array.isArray(dec.items)) {
+      titulo('of-dec-titulo', 0, 'Decisiones');
+      cont.appendChild(el('div', 'vacio', 'Sin información de decisiones.'));
+      return;
+    }
+    var items = lista(dec.items);
+    var accionables = num(dec.accionables);
+    var conocidas = typeof dec.accionables === 'number' && isFinite(dec.accionables);
+    titulo('of-dec-titulo', accionables, accionables ? (accionables === 1 ? 'decisión pendiente' : 'decisiones pendientes') : 'Decisiones');
+    if (!accionables && conocidas && !hayError) cont.appendChild(el('div', 'vacio bien', '✓ Todo al día'));
+    else if (!items.length) cont.appendChild(el('div', 'vacio', 'Sin información de decisiones.'));
+    items.forEach(function (d) {
+      var urg = propio(URGENCIAS, str(d.urgencia)) ? str(d.urgencia) : 'media';
+      var tipo = str(d.tipo);
+      var item = el('div', 'item u-' + (tipo === 'info' ? 'baja' : urg));
+      var cab = el('div');
+      cab.appendChild(el('span', 'rit', str(d.rit) || 'Sin RIT'));
+      cab.appendChild(el('span', 'marca', tipo === 'info' ? TIPOS.info : URGENCIAS[urg]));
+      item.appendChild(cab);
+      item.appendChild(el('div', 'texto', str(d.texto) || propio(TIPOS, tipo) || 'Pendiente'));
+      if (str(d.caratula)) item.appendChild(el('div', 'detalle', str(d.caratula)));
+      cont.appendChild(item);
+    });
+    var resto = num(dec.total) - items.length;
+    if (resto > 0) cont.appendChild(el('div', 'mas', 'y ' + resto + ' más'));
+  }
+
+  function pintarAudiencias(aud, hoy, hayError) {
+    var cont = $('of-aud');
+    vaciar(cont);
+    titulo('of-aud-titulo', 0, 'Próximas audiencias');
+    if (!aud || !Array.isArray(aud.items)) { cont.appendChild(el('div', 'vacio', 'Sin información de audiencias.')); return; }
+    var items = lista(aud.items);
+    if (!items.length) {
+      cont.appendChild(el('div', 'vacio', hayError || num(aud.total) ? 'Sin información de audiencias.' : 'No hay audiencias próximas.'));
+    }
+    var base = dia(hoy);
+    items.forEach(function (a) {
+      var d = dia(a.fecha);
+      var faltan = base === null || d === null ? null : d - base;
+      var item = el('div', 'item' + (faltan === 0 || faltan === 1 ? ' pronto' : ''));
+      var cab = el('div');
+      cab.appendChild(el('span', 'cuando', ddmm(a.fecha) || 'Sin fecha'));
+      if (faltan !== null) cab.appendChild(el('span', 'rel', relativo(faltan)));
+      item.appendChild(cab);
+      var rit = str(a.rit) || 'Sin RIT';
+      item.appendChild(el('div', 'texto', str(a.tipo) ? rit + ' · ' + str(a.tipo) : rit));
+      if (str(a.caratula)) item.appendChild(el('div', 'detalle', str(a.caratula)));
+      cont.appendChild(item);
+    });
+    var resto = num(aud.total) - items.length;
+    if (resto > 0) cont.appendChild(el('div', 'mas', 'y ' + resto + ' más'));
+  }
+
+  function pintarCorrida(corrida, hoy) {
+    var e = $('of-corrida');
+    var c = obj(corrida);
+    var m = c && /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(str(c.generado_en));
+    var atrasada = false, texto;
+    if (!m) { texto = '⚠ Sin corrida registrada'; atrasada = true; }
+    else {
+      var turno = str(c.turno) === 'manana' ? ' (mañana)' : '';
+      var base = dia(hoy);
+      atrasada = base !== null && dia(m[1]) < base;
+      if (atrasada) texto = '⚠ Última corrida: ' + ddmm(m[1]) + ' ' + m[2] + ' · no es de hoy';
+      else texto = 'Última corrida: ' + (base === null ? ddmm(m[1]) + ' ' : '') + m[2] + turno;
+    }
+    e.textContent = texto;
+    e.className = atrasada ? 'atrasada' : '';
+  }
+
+  // ---- Estado y refresco ----------------------------------------------------
+  var cuerpo = null;      // ultimo cuerpo conocido
+  var firma = null;       // para no rehacer el DOM si nada cambio
+  var presente = false;   // la clave "oficina" esta en el mapa
+  var enLinea = true;
+  var ultimoAt = null, llegado = 0, reloj = 0;
+
+  function pintar() {
+    var error = str(cuerpo.error) || (cuerpo.error ? 'No se pudo leer la oficina' : '');
+    var sinNada = !!error && !lista(cuerpo.personajes).length;
+    var caja = $('of-error');
+    caja.textContent = error ? '✕ ' + error : '';
+    var posiciones = [$('of-dec').scrollTop, $('of-aud').scrollTop];
+    pintarCorrida(cuerpo.corrida, cuerpo.hoy);
+    pintarBoxes(cuerpo.personajes);
+    var dec = obj(cuerpo.decisiones), aud = obj(cuerpo.audiencias);
+    // con error, las listas vacias no significan "nada pendiente"
+    if (sinNada) { dec = null; aud = null; }
+    pintarDecisiones(dec, !!error);
+    pintarAudiencias(aud, cuerpo.hoy, !!error);
+    $('of-dec').scrollTop = posiciones[0];
+    $('of-aud').scrollTop = posiciones[1];
+  }
+
+  function refrescar() {
+    var vencido = cuerpo !== null && performance.now() - llegado > SIN_LATIDO_MS;
+    var viejo = cuerpo !== null && (!enLinea || !presente || vencido);
+    $('of').classList[viejo ? 'add' : 'remove']('viejo');
+    mostrar('of-banner', viejo);
+    mostrar('of-cab', cuerpo !== null);
+    mostrar('of-cuerpo', cuerpo !== null);
+    mostrar('of-espera', cuerpo === null);
+    mostrar('of-error', cuerpo !== null && $('of-error').textContent !== '');
+    if (viejo) {
+      $('of-motivo').textContent = (!enLinea ? 'El computador no responde.' : 'La oficina dejó de enviar su estado.')
+        + ' Lo de abajo es lo último conocido y puede haber cambiado.';
+    }
+    if (cuerpo === null) {
+      $('of-espera-titulo').textContent = enLinea ? 'Esperando datos…' : '⚠ Sin datos recientes';
+      $('of-espera-texto').textContent = enLinea ? 'La oficina aparecerá cuando el computador envíe su estado.'
+        : 'El computador no responde.';
+    }
+  }
+
+  function alRecibir(mapa) {
+    var item = obj(obj(mapa) && mapa.oficina);
+    var data = item && item.data;
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+    data = obj(data);
+    presente = !!data;
+    if (data) {
+      var texto = JSON.stringify(data);
+      var marca = String(item.at) + '|' + texto;
+      if (marca !== ultimoAt) {
+        ultimoAt = marca;
+        llegado = performance.now();
+        clearTimeout(reloj);
+        reloj = setTimeout(refrescar, SIN_LATIDO_MS + 500);
+      }
+      if (texto !== firma) {
+        firma = texto;
+        cuerpo = data;
+        try { pintar(); } catch (e) { console.error(e); firma = null; presente = false; }
+      }
+    }
+    refrescar();
+  }
+
+  if (window.phonebox) {
+    window.phonebox.on('online', function (v) { enLinea = v !== false; refrescar(); });
+    window.phonebox.on('push', alRecibir);
+  }
+  refrescar();
+})();
+</script>
