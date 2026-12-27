@@ -312,14 +312,14 @@ function box(p, x, y, T) {
   return g;
 }
 // Mamparas: se dibujan encima de los boxes y las comparten los vecinos.
-function mamparas(y, T, x0, columnas) {
+function mamparas(y, T) {
   const piezas = [];
-  for (let i = 0; i <= columnas; i++) {
-    const x = x0 + i * ANCHO_BOX - 7;
+  for (let i = 0; i <= 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX - 7;
     piezas.push(rect(x, y - 6, 14, 214, T.base), rect(x, y - 6, 14, 8, T.tope), rect(x + 2, y + 2, 4, 206, T.muro));
   }
-  for (let i = 0; i < columnas; i++) {
-    const x = x0 + i * ANCHO_BOX;
+  for (let i = 0; i < 4; i++) {
+    const x = BOX_X + i * ANCHO_BOX;
     for (const bx of [x + 7, x + 158]) piezas.push(rect(bx, y + 184, 45, 8, T.tope), rect(bx, y + 192, 45, 18, T.trama));
   }
   return sv("g", { "pointer-events": "none" }, piezas);
@@ -359,38 +359,25 @@ function personajesConDecisiones() {
                 estado: total ? "ok" : "ok", pendientes: total };
   return [...estado.personajes, dec];
 }
-// La planta toma la forma del espacio disponible, para no dejar franjas vacías en la tablet. Si el hueco es casi
-// cuadrado, va en 3 x 3 (el archivo ocupa el noveno lugar); si es ancho, en 4 x 2 con el pasillo al medio.
-function disposicion() {
+// En la tablet la planta toma el alto disponible, para no dejar franjas vacías: siempre dos filas de cuatro, y lo que
+// sobra ensancha el pasillo del medio.
+function altoPlanta() {
   const hueco = document.getElementById("oficina");
-  const forma = COMPACTA.matches && hueco.clientHeight ? hueco.clientWidth / hueco.clientHeight : 1.5;
-  if (forma < 1.2) {
-    const ancho = Math.max(660, Math.round(710 * forma)), alto = Math.max(710, Math.round(ancho / forma));
-    const salto = (alto - 254) / 2;
-    return { columnas: 3, ancho, alto, x0: (ancho - 3 * ANCHO_BOX) / 2, filas: [40, 40 + salto, 40 + 2 * salto] };
-  }
-  const alto = COMPACTA.matches ? Math.max(600, Math.round(900 / forma)) : 600;
-  const ancho = COMPACTA.matches ? Math.max(900, Math.round(alto * forma)) : 900;
-  return { columnas: 4, ancho, alto, x0: (ancho - 4 * ANCHO_BOX) / 2, filas: [BOX_FILAS[0], alto - 600 + BOX_FILAS[1]] };
+  if (!COMPACTA.matches || !hueco.clientHeight) return 600;
+  return Math.max(600, Math.round(900 * hueco.clientHeight / hueco.clientWidth));
 }
 function renderEscena() {
   const svg = document.getElementById("escena");
   const enfocado = svg.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
-  const T = tema(), D = disposicion();
-  svg.setAttribute("viewBox", `0 0 ${D.ancho} ${D.alto}`);
-  svg.replaceChildren(rect(0, 0, D.ancho, D.alto, T.piso));
-  for (let y = 0; y < D.alto; y += 24) for (let x = y % 48 ? -48 : 0; x < D.ancho; x += 96) svg.append(rect(x, y, 94, 22, T.tabla));
-  svg.append(rect(0, 0, D.ancho, 30, T.techo));
-  for (let x = 90; x + 90 < D.ancho; x += 210) svg.append(rect(x, 4, 90, 22, T.vidrio), rect(x + 43, 4, 4, 22, T.techo));
-  const lugar = i => [D.x0 + (i % D.columnas) * ANCHO_BOX, D.filas[Math.floor(i / D.columnas)]];
-  personajesConDecisiones().forEach((p, i) => svg.append(box(p, ...lugar(i), T)));
-  // En 3 x 3 el noveno lugar es el archivo: sin mamparas a su alrededor.
-  svg.append(...D.filas.map((y, i) => mamparas(y, T, D.x0, D.columnas === 3 && i === 2 ? 2 : D.columnas)));
-  // El archivo se dibuja centrado en (450, 312): se traslada a su sitio.
-  const [cx, cy] = D.columnas === 3 ? [lugar(8)[0] + ANCHO_BOX / 2, D.filas[2] + 105] : [D.ancho / 2, 312 + (D.alto - 600) / 2];
-  const piezas = pasillo(), escala = D.columnas === 3 ? .8 : 1;
-  svg.append(sv("g", { transform: `translate(${cx - 450 * escala} ${cy - 312 * escala}) scale(${escala})` },
-                D.columnas === 3 ? piezas[0] : piezas));
+  const T = tema(), alto = altoPlanta(), extra = alto - 600;
+  const filas = [BOX_FILAS[0], BOX_FILAS[1] + extra];
+  svg.setAttribute("viewBox", `0 0 900 ${alto}`);
+  svg.replaceChildren(rect(0, 0, 900, alto, T.piso));
+  for (let y = 0; y < alto; y += 24) for (let x = y % 48 ? -48 : 0; x < 900; x += 96) svg.append(rect(x, y, 94, 22, T.tabla));
+  svg.append(rect(0, 0, 900, 30, T.techo));
+  for (const x of [90, 300, 510, 720]) svg.append(rect(x, 4, 90, 22, T.vidrio), rect(x + 43, 4, 4, 22, T.techo));
+  personajesConDecisiones().forEach((p, i) => svg.append(box(p, BOX_X + (i % 4) * ANCHO_BOX, filas[Math.floor(i / 4)], T)));
+  svg.append(...filas.map(y => mamparas(y, T)), sv("g", { transform: `translate(0 ${extra / 2})` }, pasillo()));
   if (enfocado) { const g = [...svg.querySelectorAll(".pod")].find(e => e.getAttribute("aria-label") === enfocado); if (g) g.focus(); }
 }
 function renderLista() {
