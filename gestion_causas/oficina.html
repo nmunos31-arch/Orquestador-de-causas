@@ -141,6 +141,7 @@
     <button id="btn-oscuro" type="button" title="Tecla D">🌙 Modo oscuro</button>
     <button id="btn-atenuada" type="button" title="Tecla V">🖥 Vista atenuada</button>
     <button id="refrescar" type="button">Actualizar</button>
+    <button id="btn-completa" type="button" style="font-size:19px;line-height:1;min-width:44px" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
   </div>
 </header>
 <main>
@@ -629,6 +630,12 @@ function alternarAtenuada() {
   document.getElementById("btn-atenuada").textContent = on ? "✕ Salir (V / Esc)" : "🖥 Vista atenuada";
   aplicarTema();
 }
+const btnCompleta = document.getElementById("btn-completa");
+btnCompleta.hidden = !document.documentElement.requestFullscreen;
+btnCompleta.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(e => aviso("No se pudo: " + e.message, true));
+});
 document.getElementById("btn-oscuro").addEventListener("click", alternarOscuro);
 document.getElementById("btn-atenuada").addEventListener("click", alternarAtenuada);
 document.getElementById("btn-registro").addEventListener("click", () => estado && abrirVista("causas"));
